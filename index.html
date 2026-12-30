@@ -21,12 +21,12 @@ dialog{width:min(390px,92vw);color:inherit;padding:24px}dialog::backdrop{backgro
 <symbol id="resetIcon" viewBox="0 0 24 24"><path d="M3 5v6h6M4 10a8 8 0 1 1 1 7"/></symbol>
 </defs></svg>
 <main><header><b><svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="10" fill="#056e60"/><use href="#rack" x="6" y="6" width="24" height="24" stroke="#fff" stroke-width="2" stroke-linecap="round" fill="none"/></svg>AGV 재고조사</b><small class=wide id=saveState></small><button id=reset><svg class=icon aria-hidden=true><use href="#resetIcon"/></svg>작업 초기화</button></header>
-<div id=msg role=alert></div><div class=layout><aside><article id=prep><h2><svg class=icon aria-hidden=true><use href="#clip"/></svg>작업 준비</h2>
+<div class=layout><aside><article id=prep><h2><svg class=icon aria-hidden=true><use href="#clip"/></svg>작업 준비</h2>
 <label for=worker>작업자 ID</label><input id="worker" autocomplete="off" spellcheck="false" placeholder="본인 사번 입력" oninput="setWorker(this.value)">
 <section><label class=wide for=paste>박스별 재고</label><span id=boxInfo aria-live=polite>0박스 / 0건</span></section>
 <textarea id=paste rows=3 placeholder="여기를 클릭하고 한 박스씩 붙여넣기" aria-describedby=help></textarea>
 <p id=help>한 번 붙여넣을 때마다 한 박스가 추가돼요.</p>
-<section><button id=apply class=go hidden>입력한 박스 추가</button><button id=removeBox hidden>마지막 박스 삭제</button></section></article>
+<div id=msg role=alert></div><section><button id=apply class=go hidden>입력한 박스 추가</button><button id=removeBox hidden>마지막 박스 삭제</button></section></article>
 <article id=output><h2><svg class=icon aria-hidden=true><use href="#dup"/></svg>회사 엑셀</h2>
 <button disabled id=reportTop onclick="copy('result')">A~F열 복사</button>
 <p id=reportHint>박스 사이에 한 줄을 비워요. G열 IPR은 직접 입력하세요.</p></article>
@@ -38,10 +38,15 @@ const $=s=>document.getElementById(s),esc=x=>String(x??'').replaceAll('&','&amp;
 let items=[],size=3,page=0,timer
 function toast(s){$('note').textContent=s;clearTimeout(timer);timer=setTimeout(()=>$('note').textContent='',2700)}
 const rack=/^([A-Z]\d+)([BF])([0-9A-Z]+)$/
+function scientific(value){
+  return /^[+-]?(?:\d+(?:[.,]\d*)?|[.,]\d+)e[+-]?\d+$/i.test(String(value).trim())
+}
 function parse(rows){let all=[],bin=-1,code=-1,num=-1,mark=-1,bad=0,real=-1,person=-1
 for(let row of rows){let h=row.map(x=>String(x).trim().replace(/\s/g,'').toLowerCase()),b=h.indexOf('rackbin')
 if(b>=0){bin=b;real=h.indexOf('실물');person=h.indexOf('작업자');code=h.findIndex(x=>['sku바코드','상품바코드','바코드','skubarcode','barcode','productbarcode'].includes(x));num=h.findIndex(x=>['재고수량','전산','전산수량'].includes(x));mark=h.includes('차이')?h.indexOf('차이'):h.indexOf('확인');continue}
 let i=bin>=0?bin:row.findIndex(x=>rack.test(String(x).trim().toUpperCase())),id=String(row[i]??'').trim().toUpperCase(),m=id.match(rack)
+// Check barcodes even when the location is malformed and the row will be skipped.
+if(code>=0 && scientific(row[code])) all.hasExponent=true
 if(!m){if(bin>=0&&(id||row[code]||row[num]))bad++;continue}
 let raw=i>=8&&(/pcs/i.test(row[i+1]||'')||i===8&&row.length>=11)
 let qty=real>=0?row[real]??'':row[num>=0?num:bin>=0?'none':i+2]??'',status=String(row[mark]??'').trim(),actual=null
@@ -124,7 +129,7 @@ let keys=[...groups.keys()],max=Math.ceil(keys.length/size),cur=keys.slice(page*
 let batches=Array.from({length:max},(_,i)=>{let ar=keys.slice(i*size,i*size+size).flatMap(k=>groups.get(k)).map(j=>items[j]),n=ar.filter(a=>a.ok).length,g=ar.filter(gap).length
 return (i+1)+'차 '+(n===ar.length?'완료':n+'/'+ar.length)+(g?' · 차이 '+g:'')})
 let missing=items.filter(a=>number(a.qty)===null||!a.code).length
-let sci=items.filter(a=>/^[0-9]+(?:[.][0-9]+)?e[+-]?[0-9]+$/i.test(a.code)).length
+let sci=items.filter(a=>scientific(a.code)).length
 $('view').innerHTML=stats(keys.length,done)+`
 ${sci?'<p class=notice>지수 표기 바코드 '+sci+'건이 있어요. 끝자리를 원본에서 확인하세요.</p>':''}
 ${items.bad?'<p class=notice>위치 오류 '+items.bad+'행 제외 · 호출 전 원본을 확인하세요.</p>':''}
@@ -135,7 +140,7 @@ ${missing?'<p class=notice>원본 수량 또는 바코드가 없는 행 '+missin
 <section><h2 class=wide>렉별 확인　${page+1} / ${max}차</h2><button id=prev ${page?'':'disabled'} onclick="page--;work()">‹ 이전</button><button id=next ${page+1<max?'':'disabled'} onclick="page++;work()">다음 ›</button></section>`+
 cur.map(k=>{let list=groups.get(k),count=list.filter(i=>items[i].ok).length
 return `<article class=rack><div class=rackhead><svg class=icon aria-hidden=true><use href="#rack"/></svg><strong class=wide>${k}</strong><progress aria-label="렉 확인" value="${count}" max="${list.length}"></progress><small>${count} / ${list.length} ${count===list.length?'완료':'확인'}</small></div>`+list.map(i=>{
-let a=items[i],c=String(a.code||''),q=number(a.qty),exp=/^[0-9]+(?:[.][0-9]+)?e[+-]?[0-9]+$/i.test(c)
+let a=items[i],c=String(a.code||''),q=number(a.qty),exp=scientific(c)
 return `<div class="entry ${gap(a)?'wrong':a.ok?'matched':''}"><div class=slot><em class="${a.side==='B'?'back':''}">${a.side==='B'?'뒤 B':'앞 F'}</em><strong>${a.slot}</strong></div>
 <div><small>${a.box||1}번 박스 · 상품바코드</small><div class=barcode>${exp?'<b class=warn>'+esc(c)+'</b>':c?esc(c.slice(0,-4))+'<mark>'+esc(c.slice(-4))+'</mark>':'미입력'}</div></div>
 <div class=quantity><small>재고 수량</small><b>${q===null?'미확인':q+'개'}</b>${a.ok?'<small class="'+(gap(a)?'warn':'')+'">실물 '+a.actual+(diff(a)===null?' 확인':' / 차이 '+signed(diff(a)))+'</small>':''}</div>
@@ -143,21 +148,58 @@ return `<div class="entry ${gap(a)?'wrong':a.ok?'matched':''}"><div class=slot><
 <button id=edit${i} aria-label="${a.id} 차이 입력" onclick="edit(${i})">${gap(a)?'차이 수정':q===null?'실물 입력':'차이'}</button></section></div>`}).join('')+'</article>'}).join('')+exportPanel()
 if(focusId&&/^(?:ok[0-9]+|edit[0-9]+|batch|batchSize|next|prev)$/.test(focusId)){
 let el=$(focusId);if(el?.disabled)el=$(focusId==='next'?'prev':'next');el?.focus({preventScroll:true})}}
+function pairKey(a){
+  return JSON.stringify([a.id, String(a.code).trim()])
+}
+// Sort copies so repeated pairs count, and preserve the original export order.
+function signature(rows,withQuantity=false){
+  return JSON.stringify(rows.map(a=>withQuantity
+    ? JSON.stringify([pairKey(a),number(a.qty)??String(a.qty).trim()])
+    : pairKey(a)).sort())
+}
+function rejectBox(message){
+  $('msg').className='notice'
+  $('msg').textContent=message
+  $('paste').focus()
+  return false
+}
 function addBox(text){
+$('paste').value=''
+$('apply').hidden=true
+$('msg').textContent=''
 let rows=text.split(/\r\n?|\n/).map((s,i)=>Object.assign(s.split('\t'),{num:i+1})),added=parse(rows)
-if(!added.length){$('msg').className='notice';$('msg').textContent='박스를 추가하지 못했어요. Rack bin 열을 포함해 다시 붙여넣으세요.';return false}
-$('msg').textContent='';let n=boxCount()+1
+if(added.hasExponent || added.some(a=>scientific(a.code))){
+  return rejectBox('지수 표기 바코드가 있어 박스 전체를 추가하지 않았어요. 엑셀에서 바코드 열의 표시 형식을 숫자(소수 0자리)로 바꿔 다시 복사하세요. 원래 바코드와 일치하는지도 확인하세요.')
+}
+if(!added.length) return rejectBox('박스를 추가하지 못했어요. Rack bin 열을 포함해 다시 붙여넣으세요.')
+const boxes=new Map(),seen=new Set()
+for(const a of items){
+  const box=a.box||1
+  if(!boxes.has(box)) boxes.set(box,[])
+  boxes.get(box).push(a)
+  seen.add(pairKey(a))
+}
+const keySet=signature(added)
+for(const [box,old] of boxes){
+  if(old.length!==added.length || signature(old)!==keySet) continue
+  const changed=signature(old,true)!==signature(added,true)
+  return rejectBox('이미 넣은 '+box+'번 박스예요'+(changed?'. 수량이 달라졌어요':''))
+}
+const overlap=added.filter(a=>seen.has(pairKey(a))).length
+if(overlap && !confirm('기존 박스와 겹치는 항목이 '+overlap+'건 있어요. 겹치는 항목을 포함해 총 '+added.length+'건을 모두 추가할까요?')){
+  return rejectBox('박스 추가를 취소했어요.')
+}
+let n=boxCount()+1
 for(let a of added){a.box=n;a.skipped=added.bad||0}
 let bad=(items.bad||0)+(added.bad||0)
 items=items.concat(added);items.bad=bad
 
-$('paste').value='';$('apply').hidden=true
 work();toast(n+'번 박스 · '+added.length+'건 추가');return true}
 $('paste').onpaste=e=>{
 let text=e.clipboardData?.getData('text/plain')
 if(!text)return
 e.preventDefault()
-if(!addBox(text)){$('paste').value=text;$('apply').hidden=false}
+addBox(text)
 }
 $('apply').onclick=()=>addBox($('paste').value)
 $('removeBox').onclick=()=>{
