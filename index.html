@@ -98,8 +98,7 @@ kbd{font:500 12px/1.5 system-ui,sans-serif;letter-spacing:0;padding:0 6px;min-wi
 
 /* The first box and subsequent boxes use the same form. */
 #start{width:min(100%,930px);margin:0 auto;padding:clamp(32px,6.5vh,74px) clamp(30px,5.2vw,90px) 28px}
-#start h2{font-size:26px}
-#start>p{font-size:14px;margin:7px 0 26px}
+#start h2{font-size:26px;margin-bottom:26px}
 #start summary{display:none}
 #start #nextLabel{font-size:14px;margin:0 0 16px}
 #start #scan{max-width:350px;margin-top:7px;height:40px}
@@ -195,9 +194,7 @@ progress::-moz-progress-bar{background:var(--accent)}
 .wrong .ok{visibility:hidden}
 .wrong .qty,.wrong .actual,.wrong .diff,.selected .wrong .qty{color:var(--error);background:none}
 .wrong .diff{font-size:18px}
-footer{justify-content:space-between;color:var(--muted);font-size:13px}
-footer b{font-size:15px;color:var(--ink);margin-left:8px}
-footer span{white-space:nowrap}
+footer{color:var(--muted);font-size:13px}
 .report{border-top:1px solid var(--line);padding-top:9px}
 .report summary{justify-content:flex-start;gap:8px;color:var(--muted);font-size:14px;font-weight:600;width:fit-content}
 .report summary:after{margin-left:8px}
@@ -229,7 +226,7 @@ dialog section{margin-top:18px}
  :root{--head:52px}
  #view{gap:12px;padding-top:17px}
  #start{padding-top:32px}
- #start>p{margin-bottom:19px}
+ #start h2{margin-bottom:19px}
  #products{padding-top:15px}
  .product{margin-top:9px}
  aside details{padding-block:7px}
@@ -352,7 +349,6 @@ dialog section{margin-top:18px}
 </aside>
 <div id="start">
  <h2>재고 가져오기</h2>
- <p>WMS에서 현재 재고를 복사한 뒤 한 박스씩 붙여넣으세요.</p>
  <div id="firstBox">
   <details id="addPanel" open>
    <summary><svg class="icon" aria-hidden="true"><use href="#add"/></svg> 상품 추가</summary>
@@ -389,7 +385,7 @@ dialog section{margin-top:18px}
    <tbody><tr><td>A1024F02</td><td>8801234567890</td><td>12</td></tr>
    <tr><td>A1024B14</td><td>8801234567890</td><td>6</td></tr></tbody>
   </table>
-  <p>위 세 열 또는 WMS 전체 행을 복사할 수 있어요. 같은 렉의 앞뒤 칸은 함께 표시돼요.</p>
+  <p>같은 렉의 앞뒤 칸은 함께 표시돼요.</p>
  </section>
 </div>
 <div id="view" hidden></div>
@@ -449,7 +445,7 @@ function parse(rows){
     columns={bin:8,code:3,qty:10,width:17,wms:true}
    }else if([6,7].includes(row.length)&&rack.test(row[1].toUpperCase())){
     columns={bin:1,code:2,qty:3}
-   }else return fail('열 구성을 확인하세요. WMS 전체 행이나 열 제목을 포함해 다시 복사하세요.')
+   }else return fail('열 구성을 확인하세요. 전체 행이나 열 제목을 포함해 다시 복사하세요.')
   }
   let {bin:i,code,qty:q,real,mark,person,width,wms}=columns
   // Only blank SKU ID and brand cells before Rack bin may collapse in WMS.
@@ -747,7 +743,7 @@ return '<div class="rack'+(selectedRack===k?' selected':'')+'">'+list.map((i,j)=
  <input class="actual ${a.ok?'':'blank'}" id=edit${i} type=text inputmode=numeric autocomplete=off value="${a.ok?a.actual:''}" placeholder="${a.pending?'확인':'입력'}" aria-label="${details} 실물 수량" title="Enter로 저장 · Esc로 취소 · 비우면 확인 해제" onfocus="this.select()" onkeydown="cellKey(event,${i})" onblur="saveCell(this,${i},true)">
  <strong class=diff>${match?'O':gap(a)?Math.abs(diff(a)):''}</strong>
  <button id=ok${i} class="ok ${match?'go':''}" aria-label="${details} 수량 일치" title="전산과 일치 / 확인 취소" aria-pressed="${match}" ${q===null||gap(a)?'disabled':''} onclick="toggle(${i})">${match?'<svg class="icon" aria-hidden="true"><use href="#check"/></svg>':'일치'}</button>
- </div>`}).join('')+'</div>'}).join('')+'</div><footer>렉 번호를 누르면 칸과 전산 수량이 강조돼요.<span>전산 합계 <b>'+items.reduce((sum,a)=>sum+(number(a.qty)??0),0).toLocaleString('ko-KR')+'개</b></span></footer>'+exportPanel()
+ </div>`}).join('')+'</div>'}).join('')+'</div><footer>렉 번호를 누르면 칸과 전산 수량이 강조돼요.</footer>'+exportPanel()
 if(focusId&&/^(?:ok[0-9]+|edit[0-9]+|batch|batchSize|next|prev)$/.test(focusId)){
 let el=$(focusId);if(el?.disabled)el=$(focusId==='next'?'prev':'next');el?.focus({preventScroll:true})}}
 // Compare whole boxes as multisets without rearranging the export or using check results.
