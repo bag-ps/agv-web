@@ -50,7 +50,7 @@ header{min-height:64px;gap:10px;flex-wrap:wrap}.shift,#reportTop:not(:disabled){
 <label>처리 IPR 개수<input id=ipr inputmode=numeric autocomplete=off placeholder="개수" oninput="persist()"></label></div>
 <section><label class=wide for=paste>박스별 재고</label><span id=boxInfo aria-live=polite>0박스 / 0건</span></section>
 <textarea id=paste rows=3 placeholder="현재 재고를 여기에 붙여넣기" aria-describedby=help></textarea>
-<p id=help>한 번 붙여넣을 때마다 한 박스가 추가돼요. 같은 박스는 자동으로 걸러요.</p>
+<p id=help>한 박스씩 붙여넣으세요. A로 시작하는 Rack bin만 추가돼요.</p>
 <div id=msg role=alert></div><section><button id=apply class=go hidden>입력한 박스 추가</button><button id=removeBox hidden>마지막 박스 삭제</button></section></article>
 <article id=output><h2><svg class=icon aria-hidden=true><use href="#dup"/></svg>회사 엑셀</h2>
 <button disabled id=reportTop onclick="copy('result')">A~F열 복사</button>
@@ -86,10 +86,11 @@ const id=(row[i]||'').toUpperCase(),m=id.match(rack)
 const raw=atUnit>=0 || (i===8&&row.length>=11&&bin<0)
 const barcodeAt=code>=0?code:raw?(i>=6?3:i===1?0:-1):bin>=0?-1:i===1&&row.length===3?0:i+1
 const barcode=row[barcodeAt]||''
+if(m&&!id.startsWith('A')){all.excluded=(all.excluded||0)+1;continue}
 if(scientific(barcode)||(!m&&scientific(row[3])))all.hasExponent=true
 if(!m){if(bin>=0&&(id||row[code]||row[num]))bad++;continue}
 if(unit(barcode)||!barcode||barcodeAt===i)all.invalidCode=true
-let qty=raw && (num<0||bin!==i)?row[i+2]:row[num>=0?num:real>=0?real:i+2]
+let qty=raw && (num<0||bin!==i)?row[i+2]:row[num>=0?num:real>=0?real:i===1&&row.length===3?2:i+2]
 if(real>=0&&!qty)qty=row[real]
 if(number(qty)===null)all.invalidQty=true
 let status=row[mark]||'',actual=real>=0&&row[num]?number(row[real]):null
@@ -155,7 +156,8 @@ function workerNotice(){return worker.trim()?'A열 작업자 ID　'+worker.trim(
 function setWorker(value){worker=value;persist();if(!items.length)return;$('result').value=result();$('personPreview').textContent=workerNotice()}
 function boxCount(){return items.length?(items[items.length-1].box||1):0}
 function boxInfo(){
-$('boxInfo').textContent=boxCount()+'박스 / '+items.length+'건'
+const excluded=items.reduce((n,a)=>n+(a.excluded||0),0)
+$('boxInfo').textContent=boxCount()+'박스 / '+items.length+'건'+(excluded?' · 제외 '+excluded+'건':'')
 $('removeBox').hidden=!items.length
 }
 function result(){return items.map((a,i)=>(i&&(a.box||1)!==(items[i-1].box||1)?'\t\t\t\t\t\n':'')+[safe(worker.trim()),a.id,safe(a.code),number(a.qty)??'',a.ok?a.actual:'',diff(a)===null?'':gap(a)?Math.abs(diff(a)):'O'].join('\t')).join('\n')}
@@ -196,6 +198,7 @@ let sci=items.filter(a=>scientific(a.code)).length
 $('view').innerHTML=stats(keys.length,done)+`
 ${items.some(a=>unit(a.code))?'<p class=notice>이전 작업에 단위가 바코드로 저장됐어요. 잘못된 박스를 삭제한 뒤 원본을 다시 붙여넣으세요. 엑셀 복사가 중지됐어요.</p>':''}
 ${sci?'<p class=notice>지수 표기 바코드 '+sci+'건이 있어요. 끝자리를 원본에서 확인하세요.</p>':''}
+${items.some(a=>!a.id.startsWith('A'))?'<p class=notice>이전 작업에 A 이외의 위치가 남아 있어요. 새 필터는 새로 붙여넣는 박스부터 적용돼요.</p>':''}
 ${items.bad?'<p class=notice>위치 오류 '+items.bad+'행 제외 · 호출 전 원본을 확인하세요.</p>':''}
 ${missing?'<p class=notice>원본 수량 또는 바코드가 없는 행 '+missing+'건</p>':''}
 <article class=panel><div class=top><h2 class=wide>로봇 호출</h2><small>${cur.length}대 · ${ids.length}건</small><select id=batch aria-label="차수" onchange="page=+this.value;work()">${batches.map((b,i)=>'<option value="'+i+'" '+(page===i?'selected':'')+'>'+b+'</option>').join('')}</select><select id=batchSize aria-label="호출 대수" onchange="changeBatchSize(this.value)">${[1,2,3,4,5,10].map(x=>'<option value="'+x+'" '+(size===x?'selected':'')+'>'+x+'대씩</option>').join('')}</select></div>
@@ -239,6 +242,7 @@ if(added.hasExponent || added.some(a=>scientific(a.code))){
 }
 if(added.invalidCode)return rejectBox('SKU 바코드를 찾지 못했어요. 열 제목을 포함해 한 박스를 다시 복사하세요.')
 if(added.invalidQty)return rejectBox('재고 수량을 확인할 수 없어요. 열 제목을 포함해 다시 복사하세요.')
+if(!added.length&&added.excluded)return rejectBox('A로 시작하는 Rack bin이 없어 추가하지 않았어요. '+added.excluded+'건 제외')
 if(!added.length) return rejectBox('박스를 추가하지 못했어요. Rack bin 열을 포함해 다시 붙여넣으세요.')
 const boxes=new Map()
 for(const a of items){
@@ -257,7 +261,8 @@ for(let a of added){a.box=n;a.skipped=added.bad||0}
 let bad=(items.bad||0)+(added.bad||0)
 items=items.concat(added);items.bad=bad
 
-work();toast(n+'번 박스 · '+added.length+'건 추가');return true}
+added[0].excluded=added.excluded||0
+work();toast(n+'번 박스 · '+new Set(added.map(a=>a.r)).size+'대 · '+added.length+'건 추가'+(added.excluded?' · '+added.excluded+'건 제외':''));return true}
 $('paste').onpaste=e=>{
 let text=e.clipboardData?.getData('text/plain')
 if(!text)return
