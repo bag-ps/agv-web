@@ -61,7 +61,6 @@ header{min-height:52px;gap:10px;flex-wrap:wrap}#reportTop:not(:disabled){color:v
 .fields{margin-bottom:10px}
 #nextLabel{margin:0 0 12px;font-size:13px}
 #nextLabel input{margin-top:4px;height:36px;font:15px var(--mono)}
-#iprCount{font-weight:500;color:var(--muted)}
 .entry .boxLink{display:block;font:12px/16px var(--mono);min-height:0;padding:1px 0;background:transparent;border:none;color:var(--accent);text-decoration:underline;text-decoration-color:#a4c7c1;text-underline-offset:2px;overflow-wrap:anywhere;text-align:left;max-width:100%}
 .entry .boxLink:hover{background:var(--wash)}
 #iprError,#editError{color:var(--error);font-size:13px;overflow-wrap:anywhere}
@@ -81,7 +80,7 @@ header{min-height:52px;gap:10px;flex-wrap:wrap}#reportTop:not(:disabled){color:v
 <div class=fields>
 <label>쿠코드<input id=worker autocomplete=off spellcheck=false placeholder="쿠코드 입력" oninput="setWorker(this.value)"></label>
 <label>3층 PPS 번호<input id=station inputmode=numeric autocomplete=off placeholder="번호" oninput="persist()"></label>
-<label>IPR 개수 <span id=iprCount>자동</span><input id=ipr inputmode=numeric autocomplete=off placeholder="0" oninput="showCount();persist()" title="비우면 등록된 IPR 개수로 자동 집계"></label></div>
+<label>IPR 개수<input id=ipr inputmode=numeric autocomplete=off placeholder="직접 입력" oninput="persist()"></label></div>
 <label id=nextLabel><span id=nextBox>1번 박스</span> IPR · 선택<input id=scan autocomplete=off spellcheck=false placeholder="스캔 또는 직접 입력" oninput="checkScan();persist()"></label>
 <div id=iprError role=alert></div>
 <section><label class=wide for=paste>박스별 재고</label><span id=boxInfo aria-live=polite>0박스</span></section>
@@ -195,13 +194,8 @@ let worker='',editing=-1,saved=false
 const shiftFields=['station','ipr']
 let editingBox=0
 const cleanIpr=value=>String(value||'').trim().toUpperCase()
-function iprTotal(){return new Set(items.map(a=>a.ipr).filter(Boolean)).size}
-function exportLabel(){return iprTotal()?'A~G열 복사':'A~F열 복사'}
-function showCount(){
- const n=iprTotal()
- $('ipr').placeholder=String(n)
- $('iprCount').textContent=$('ipr').value.trim()?'수동':'자동'
-}
+function hasIpr(){return items.some(a=>a.ipr)}
+function exportLabel(){return hasIpr()?'A~G열 복사':'A~F열 복사'}
 function iprProblem(code,box){
  if(!code)return ''
  if(!/^[A-Z0-9][A-Z0-9_-]*$/.test(code))return 'IPR 번호 하나만 입력하세요.'
@@ -243,12 +237,11 @@ function checkedCount(){return items.filter(a=>a.ok).length}
 function shiftMessage(login,now=new Date()){
  const time=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Seoul',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(now).replace(/^0/,'')
  return login?worker.trim()+' ('+time+') 로그인했습니다':
- '3층 '+$('station').value.trim()+'번 pps 로그아웃\n'+worker.trim()+'\n처리 RACK BIN 개수: '+checkedCount()+'개\n처리 IPR 개수: '+(number($('ipr').value)??iprTotal())+'개'
+ '3층 '+$('station').value.trim()+'번 pps 로그아웃\n'+worker.trim()+'\n처리 RACK BIN 개수: '+checkedCount()+'개\n처리 IPR 개수: '+number($('ipr').value)+'개'
 }
 async function shiftCopy(login){
  for(const [id,label] of (login?[['worker','쿠코드']]:[['worker','쿠코드'],['station','PPS 번호'],['ipr','IPR 개수']])){
   const value=$(id).value.trim()
-  if(id==='ipr'&&!value)continue
   if(!value||(id==='station'&&!/^[0-9]+$/.test(value))||(id==='station'&&!(number(value)>0))||(id==='ipr'&&number(value)===null)){
     $(id).focus();return toast(label+' 입력을 확인하세요.')
   }
@@ -297,11 +290,10 @@ $('boxInfo').textContent=boxCount()+'박스'
 $('removeBox').hidden=!items.length
 $('nextBox').textContent=(boxCount()+1)+'번 박스'
 $('reportTop').textContent=exportLabel()
-showCount()
 checkScan()
 }
 function result(){
- const include=iprTotal()>0,rows=[]
+ const include=hasIpr(),rows=[]
  items.forEach((a,i)=>{
   const first=!i||(items[i-1].box||1)!==(a.box||1)
   if(i&&first)rows.push('\t'.repeat(include?6:5))
@@ -313,7 +305,7 @@ function result(){
 }
 function exportPanel(){return `<details class="report"><summary>회사 엑셀 복사 내용 확인</summary>
 <p id="personPreview">${esc(workerNotice())}</p>
-<p>A 작업자 / B Rack bin / C 상품바코드 / D 전산 / E 실물 / F 차이${iprTotal()?' / G IPR':''}</p>
+<p>A 작업자 / B Rack bin / C 상품바코드 / D 전산 / E 실물 / F 차이${hasIpr()?' / G IPR':''}</p>
 <p>원본 재고는 D열에 들어가요. E열에는 확인한 실물 수량이 들어가요. F열은 일치하면 O, 다르면 차이 수량만 부호 없이 표시해요.</p>
 <p>${boxCount()}박스, 총 ${items.length}건을 붙여넣은 순서대로 복사해요. 박스 사이에만 한 행을 비워요. 회사 장표의 빈 A열 첫 칸에 붙여넣으세요. 바코드의 앞자리 0을 유지하려면 C열을 텍스트로 설정하세요.</p>
 <button class="go" onclick="copy('result')">${exportLabel()}</button><textarea aria-label="엑셀 복사 내용" readonly id="result" rows="4">${esc(result())}</textarea></details>`}
