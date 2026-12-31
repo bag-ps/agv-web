@@ -44,7 +44,7 @@ header{min-height:64px;gap:10px;flex-wrap:wrap}.shift,#reportTop:not(:disabled){
 <main><header><b><svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="10" fill="#056e60"/><use href="#rack" x="6" y="6" width="24" height="24" stroke="#fff" stroke-width="2" stroke-linecap="round" fill="none"/></svg>AGV 재고조사</b><small class=wide id=saveState></small><button class=shift onclick="shiftCopy(true)">로그인 문구 복사</button><button class=shift onclick="shiftCopy(false)">로그아웃 문구 복사</button><button id=reset><svg class=icon aria-hidden=true><use href="#resetIcon"/></svg>작업 초기화</button></header>
 <div class=layout><aside><article id=prep><h2><svg class=icon aria-hidden=true><use href="#clip"/></svg>작업 준비</h2>
 <div class=fields>
-<label>작업자 ID<input id=worker autocomplete=off spellcheck=false placeholder="사번" oninput="setWorker(this.value)"></label>
+<label>쿠코드<input id=worker autocomplete=off spellcheck=false placeholder="쿠코드 입력" oninput="setWorker(this.value)"></label>
 <label>3층 PPS 번호<input id=station inputmode=numeric autocomplete=off placeholder="번호" oninput="persist()"></label>
 <label>처리 IPR 개수<input id=ipr inputmode=numeric autocomplete=off placeholder="개수" oninput="persist()"></label></div>
 <section><label class=wide for=paste>박스별 재고</label><span id=boxInfo aria-live=polite>0박스 / 0건</span></section>
@@ -54,7 +54,7 @@ header{min-height:64px;gap:10px;flex-wrap:wrap}.shift,#reportTop:not(:disabled){
 <article id=output><h2><svg class=icon aria-hidden=true><use href="#dup"/></svg>회사 엑셀</h2>
 <button disabled id=reportTop onclick="copy('result')">A~F열 복사</button>
 <p id=reportHint>D열 전산 · E열 실물 · F열 차이<br>박스 사이는 한 줄씩 비워요. G열 IPR은 직접 입력하세요.</p></article>
-<p class=hint>공용 PC에서는 퇴근 전 ‘작업 초기화’로 사번과 작업 내역을 지워 주세요.</p></aside>
+<p class=hint>공용 PC에서는 퇴근 전 ‘작업 초기화’로 쿠코드와 작업 내역을 지워 주세요.</p></aside>
 <div id=view></div></div></main>
 <dialog id=form aria-labelledby=where><h2 id=where></h2><p id=which></p><label for=actual>실물 수량</label><input type=text id=actual inputmode=numeric oninput="preview()" placeholder="실물 수량"><p id=delta aria-live=polite class=warn></p><section><button onclick="$('form').close()">취소</button><button class="wide go" id=commit onclick="finish()">저장</button></section><button id=undo onclick="finish(true)">확인 취소</button></dialog><div id=note role=status></div>
 <dialog id=manual><h2>문구를 직접 복사하세요</h2><textarea readonly id=phrase aria-label="보고 문구" rows=5></textarea><button onclick="$('manual').close()">닫기</button></dialog>
@@ -114,7 +114,7 @@ function shiftMessage(login,now=new Date()){
  '3층 '+$('station').value.trim()+'번 pps 로그아웃\n'+worker.trim()+'\n처리 RACK BIN 개수: '+checkedCount()+'개\n처리 IPR 개수: '+number($('ipr').value)+'개'
 }
 async function shiftCopy(login){
- for(const [id,label] of (login?[['worker','사번']]:[['worker','사번'],['station','PPS 번호'],['ipr','IPR 개수']])){
+ for(const [id,label] of (login?[['worker','쿠코드']]:[['worker','쿠코드'],['station','PPS 번호'],['ipr','IPR 개수']])){
   const value=$(id).value.trim()
   if(!value||(id==='station'&&!/^[0-9]+$/.test(value))||(id==='station'&&!(number(value)>0))||(id==='ipr'&&number(value)===null)){
     $(id).focus();return toast(label+' 입력을 확인하세요.')
@@ -153,7 +153,7 @@ $('commit').disabled=n===null}
 function finish(clear=false){let a=items[editing],n=number($('actual').value);if(!clear&&n===null)return
 a.ok=!clear;a.actual=clear?null:n;$('form').close();work()}
 function safe(x){return String(x??'').replace(/[\t\r\n]/g,' ').replace(/^\s*[=+@-]/,"'$&")}
-function workerNotice(){return worker.trim()?'A열 작업자 ID　'+worker.trim()+' (전체 '+items.length+'행)':'작업자 ID를 입력하면 A열에 표시돼요. 지금은 빈칸이에요.'}
+function workerNotice(){return worker.trim()?'A열 쿠코드　'+worker.trim()+' (전체 '+items.length+'행)':'쿠코드를 입력하면 A열에 표시돼요. 지금은 빈칸이에요.'}
 function setWorker(value){worker=value;persist();if(!items.length)return;$('result').value=result();$('personPreview').textContent=workerNotice()}
 function boxCount(){return items.length?(items[items.length-1].box||1):0}
 function boxInfo(){
