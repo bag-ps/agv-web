@@ -36,7 +36,7 @@ em{font-style:normal;font-weight:bold;font-size:13px;border-radius:5px;color:#35
 .matched{background:white}.matched .diff{color:var(--accent)}.wrong{background:#fff6ec}.wrong .diff{color:var(--error)}
 .matched .actual,.wrong .actual{font-size:18px;color:inherit}
 .report{padding:6px 16px}.report summary{line-height:38px;color:var(--accent)}.report p,.report textarea{margin:8px 0}.report textarea{font:13px var(--mono);white-space:pre;resize:vertical}
-dialog{width:min(390px,92vw);color:inherit;padding:24px}dialog::backdrop{background:#102f3c70}dialog p{margin:8px 0 16px;overflow-wrap:anywhere}#actual{font-size:20px;height:48px}#delta{font-weight:700;font-size:15px}#undo{margin-top:12px;width:100%}#note{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);padding:12px 20px;background:var(--ink);color:white;border-radius:10px;box-shadow:0 6px 25px #00212725;max-width:94%}
+dialog{width:min(390px,92vw);color:inherit;padding:24px}dialog::backdrop{background:#102f3c70}dialog p{margin:8px 0 16px;overflow-wrap:anywhere}#note{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);padding:12px 20px;background:var(--ink);color:white;border-radius:10px;box-shadow:0 6px 25px #00212725;max-width:94%}
 header{height:58px;padding:0 2vw;border-bottom:1px solid var(--line)}
 header h1{font-size:19px}header small{font-weight:400;letter-spacing:0}
 .shift,#reset{border:0;background:transparent;color:var(--muted);font-size:13px;padding:6px}
@@ -105,6 +105,11 @@ footer{display:flex;justify-content:space-between;color:var(--muted);font-size:1
 @media(max-width:1100px){#view{padding:14px}.cols{gap:5px;padding-inline:6px}.stats{gap:9px}.panel{gap:5px}.panel .top{gap:2px}#batch{width:108px}.slot{gap:5px}.slot strong{font-size:19px}.pickRack strong{font-size:15px}.key{font-size:12px}.qty{font-size:21px}.stats progress{width:60px}}
 @media(max-width:940px){.layout{grid-template-columns:206px minmax(0,1fr)}.sheet{overflow:auto}.cols{min-width:590px}.multi .cols{min-width:640px}.panel{display:grid}.stats progress,header small{display:none}header{gap:4px}header h1{margin-right:auto}.stats{flex-wrap:wrap}.stats h2{font-size:18px}}
 @media(max-width:750px){.layout{display:block}aside{min-height:auto;position:static;max-height:none}header{height:auto;flex-wrap:wrap}#view{padding:10px}.product>strong{font-size:16px}.panel .top{flex-wrap:wrap}}
+#next{font-size:14px;color:var(--accent);white-space:nowrap;background:#edf6f4}
+.entry input.actual{height:36px;padding:2px 4px;text-align:center;font-size:18px;font-weight:600;cursor:text}
+.entry input.actual::placeholder{font-size:13px;font-weight:400;color:#687986}
+.entry input.actual:focus{outline:2px solid var(--accent);background:white;border-radius:4px}
+.stats{flex-wrap:wrap}
 </style>
 <svg style="position:absolute;width:0;height:0" aria-hidden="true"><defs>
 <symbol id="rack" viewBox="0 0 24 24"><path d="M3 3v18M21 3v18M3 5h18M3 12h18M3 19h18M11 5v7M15 12v7"/></symbol>
@@ -140,7 +145,7 @@ footer{display:flex;justify-content:space-between;color:var(--muted);font-size:1
 <label for=editCode>IPR 번호</label><input id=editCode autocomplete=off spellcheck=false oninput="$('editError').textContent=''">
 <div id=editError role=alert></div>
 <section><button onclick="$('iprForm').close()">취소</button><button class="wide go" onclick="saveIpr()">저장</button></section></dialog>
-<dialog id=form aria-labelledby=where><h2 id=where></h2><p id=which></p><label for=actual>실물 수량</label><input type=text id=actual inputmode=numeric oninput="preview()" placeholder="실물 수량"><p id=delta aria-live=polite class=warn></p><section><button onclick="$('form').close()">취소</button><button class="wide go" id=commit onclick="finish()">저장</button></section><button id=undo onclick="finish(true)">확인 취소</button></dialog><div id=note role=status></div>
+<div id=note role=status></div>
 <dialog id=manual><h2>문구를 직접 복사하세요</h2><textarea readonly id=phrase aria-label="보고 문구" rows=5></textarea><button onclick="$('manual').close()">닫기</button></dialog>
 <script>
 const $=s=>document.getElementById(s),esc=x=>String(x??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
@@ -227,13 +232,15 @@ function parse(rows){
 
 async function copy(id){
 if(id==='result'&&items.some(a=>unit(a.code)))return toast('기존 박스의 상품바코드를 먼저 확인하세요.')
+const batchNumber=page+1
 let el=$(id),data=id==='result'?result():el.value
 try{await navigator.clipboard.writeText(data)}catch{
+if(!el.isConnected||el.value!==data)return toast('화면이 바뀌었어요. 다시 복사하세요.')
 if(id==='result'){document.querySelector('.report').open=true;el.value=data}
-el.focus();el.select();try{if(!document.execCommand('copy'))throw Error()}catch{return toast('선택된 내용을 직접 복사하세요.')}}
-toast(id==='result'?boxCount()+'박스 · '+exportLabel()+' 완료':(page+1)+'차 호출 목록 복사 완료')}
+el.focus();el.select();try{if(!document.execCommand('copy'))throw Error()}catch{return toast('자동 복사 실패 · 선택된 내용을 Ctrl+C로 복사하세요.')}}
+toast(id==='result'?boxCount()+'박스 · '+exportLabel()+' 완료':batchNumber+'차 호출 목록 복사 완료')}
 const key='agv.boxes.3'
-let worker='',editing=-1,saved=false
+let worker='',saved=false
 const shiftFields=['station','ipr']
 let editingBox=0
 const cleanIpr=value=>String(value||'').trim().toUpperCase()
@@ -312,17 +319,56 @@ function number(x){let s=String(x??'').trim();return /^(?:\d+|\d{1,3}(?:,\d{3})+
 function diff(a){return a.ok&&number(a.qty)!==null?a.actual-number(a.qty):null}
 function gap(a){return diff(a)!==null&&diff(a)!==0}
 function toggle(i){
-let a=items[i];if(gap(a)||number(a.qty)===null)return edit(i)
+let a=items[i];if(gap(a)||number(a.qty)===null)return
 a.ok=!a.ok;a.actual=a.ok?number(a.qty):null;work()}
-function edit(i){
-editing=i;let a=items[i];$('where').textContent=a.id+'  /  전산 '+(number(a.qty)??'미확인')
-$('which').textContent='상품바코드 '+(a.code||'없음')
-$('actual').value=a.actual??'';$('undo').hidden=!a.ok;preview();$('form').showModal();$('actual').focus();$('actual').select()}
-function preview(){let n=number($('actual').value),q=number(items[editing].qty)
-$('delta').textContent=n===null?'0 이상의 정수를 입력하세요':q===null?'원본 수량 없음 · 차이 계산 불가':n===q?'O':String(Math.abs(n-q))
-$('commit').disabled=n===null}
-function finish(clear=false){let a=items[editing],n=number($('actual').value);if(!clear&&n===null)return
-a.ok=!clear;a.actual=clear?null:n;$('form').close();work()}
+// Save before the next action, without removing its click target during blur.
+let pressing=false,refreshAfterClick=null
+document.addEventListener('pointerdown',()=>{pressing=true},true)
+function endPress(){
+ pressing=false
+ const cell=refreshAfterClick
+ refreshAfterClick=null
+ if(cell)setTimeout(()=>{if(cell.isConnected)work()},0)
+}
+document.addEventListener('pointerup',endPress,true)
+document.addEventListener('pointercancel',endPress,true)
+function saveCell(el,i,leaving=false){
+ if(!el.isConnected||el.value===el.defaultValue)return true
+ const v=el.value.trim(),n=number(v)
+ if(v&&n===null){
+  toast('실물은 0 이상의 정수로 입력하세요.'+(leaving?' 기존 값을 유지했어요.':''))
+  if(leaving)el.value=el.defaultValue
+  else el.select()
+  return false
+ }
+ const a=items[i]
+ a.actual=n;a.ok=n!==null
+ el.value=el.defaultValue=n??''
+ if(leaving&&pressing){persist();refreshAfterClick=el}
+ else work()
+ return true
+}
+function cellKey(e,i){
+ if(e.isComposing)return
+ const el=e.currentTarget
+ if(e.key==='Escape'){e.preventDefault();el.value=el.defaultValue;el.blur();return}
+ if(e.key!=='Enter'&&e.key!=='Tab')return
+ const cells=[...document.querySelectorAll('.entry .actual')]
+ const next=cells[cells.indexOf(el)+(e.shiftKey?-1:1)]
+ if(!next&&e.key==='Tab'&&el.value===el.defaultValue)return
+ e.preventDefault()
+ if(saveCell(el,i)){
+  if(next)$(next.id).focus()
+  else if(e.key==='Tab'){const ok=$('ok'+i);(e.shiftKey?$('batchSize'):ok.disabled?document.querySelector('.report summary'):ok)?.focus()}
+  else $('edit'+i).select()
+ }
+}
+function nextCall(){
+ if($('next').disabled)return
+ page++
+ work()
+ copy('call')
+}
 function safe(x){return String(x??'').replace(/[\t\r\n]/g,' ').replace(/^\s*[=+@-]/,"'$&")}
 function workerNotice(){return worker.trim()?'A열 쿠코드　'+worker.trim()+' (전체 '+items.length+'행)':'쿠코드를 입력하면 A열에 표시돼요. 지금은 빈칸이에요.'}
 function setWorker(value){worker=value;persist();if(!items.length)return;$('result').value=result();$('personPreview').textContent=workerNotice()}
@@ -376,7 +422,7 @@ function stats(total,done,max){
  return `<section class=stats><h2>재고 확인</h2><span>${total}대 · ${items.length}건 중 <b>${done}건 확인</b></span>
  <progress max="${items.length}" value="${done}" aria-label="조사 진행"></progress>
  ${gaps?'<strong class=warn>차이 '+gaps+'건</strong>':''}
- <div class=wide></div><button id=prev ${page?'':'disabled'} onclick="page--;work()" aria-label="이전 차수">‹</button><span>${page+1} / ${max}차</span><button id=next ${page+1<max?'':'disabled'} onclick="page++;work()" aria-label="다음 차수">›</button></section>`
+ <div class=wide></div><button id=prev ${page?'':'disabled'} onclick="page--;work()" aria-label="이전 차수">‹</button><span>${page+1} / ${max}차</span><button id=next ${page+1<max?'':'disabled'} onclick="nextCall()">다음 차수 복사 ›</button></section>`
 }
 function emptyState(){return `<article class=empty><div>
 <svg viewBox="0 0 260 168" aria-hidden="true">
@@ -431,14 +477,13 @@ ${missing?'<p class=notice>원본 수량 또는 바코드가 없는 행 '+missin
 cur.map(k=>{let list=groups.get(k),count=list.filter(i=>items[i].ok).length
 return '<div class="rack'+(selectedRack===k?' selected':'')+'">'+list.map((i,j)=>{
  const a=items[i],c=String(a.code||''),q=number(a.qty),match=a.ok&&!gap(a)&&q!==null
- const action=a.ok?a.actual:a.pending?'실물 확인':'입력'
  const details=a.id+' '+(a.box||1)+'번 박스'
  return `<div class="cols entry ${gap(a)?'wrong':a.ok?'matched':''}">
  <div class=rid>${j?'':`<button type=button class=pickRack value="${k}" aria-pressed="${selectedRack===k}" title="칸과 전산 수량 강조 / 해제" onclick="pickRack(this)"><strong>${k}</strong>${count===list.length?'<span class=done>✓</span>':''}</button>`}</div>
  <div class=slot><em class="${a.side==='B'?'back':''}">${a.side==='B'?'뒤 B':'앞 F'}</em><strong>${a.slot}</strong></div>
  ${multi?`<span class=key>${labels.get(a.code)} · ${esc(c.slice(-4))}</span>`:''}
  <b class=qty>${q??'–'}</b>
- <button class="actual ${a.ok||a.pending?'':'blank'}" id=edit${i} aria-label="${action} · ${details} 실물 입력" onclick="edit(${i})" title="실물 입력">${a.ok||a.pending?action:'<svg class=icon aria-hidden=true viewBox="0 0 24 24"><path d="M4 20l5-1 12-12-4-4L5 15zM14 6l4 4"/></svg>'}</button>
+ <input class="actual ${a.ok?'':'blank'}" id=edit${i} type=text inputmode=numeric autocomplete=off value="${a.ok?a.actual:''}" placeholder="${a.pending?'확인':'입력'}" aria-label="${details} 실물 수량" title="Enter로 저장 · Esc로 취소 · 비우면 확인 해제" onfocus="this.select()" onkeydown="cellKey(event,${i})" onblur="saveCell(this,${i},true)">
  <strong class=diff>${match?'O':gap(a)?Math.abs(diff(a)):''}</strong>
  <button id=ok${i} class="ok ${match?'go':''}" aria-label="${match?'✓':'O'} · ${details} 수량 일치" title="전산과 일치 / 확인 취소" aria-pressed="${match}" ${q===null||gap(a)?'disabled':''} onclick="toggle(${i})">${match?'✓':'O'}</button>
  </div>`}).join('')+'</div>'}).join('')+'</div><footer>렉 번호를 누르면 칸과 전산 수량이 강조돼요.<span>전산 합계　'+items.reduce((sum,a)=>sum+(number(a.qty)??0),0).toLocaleString('ko-KR')+'개</span></footer>'+exportPanel()
@@ -514,7 +559,6 @@ work();toast(n+'번 박스를 삭제했어요')}
 
 $('paste').oninput=()=>{$('apply').hidden=!$('paste').value.trim()}
 $('reset').onclick=()=>{if(confirm('작업자 정보와 전체 박스의 확인 기록을 모두 지울까요?')){items=[];$('addPanel').open=true;worker='';shiftFields.forEach(id=>$(id).value='');$('phrase').value='';page=0;size=3;$('editCode').value=$('scan').value=$('worker').value=$('paste').value='';$('apply').hidden=true;$('msg').textContent='';work();toast('작업을 초기화했어요')}}
-$('actual').onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();finish()}}
 workInit()
 $('addPanel').ontoggle=persist
 function workInit(){ $('view').innerHTML=emptyState();restore() }
