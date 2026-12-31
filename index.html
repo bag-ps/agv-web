@@ -1,55 +1,39 @@
 <!doctype html><html lang=ko><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'none'"><title>렉노트 · AGV 재고조사</title>
 <style>
-:root{--bg:#f2f5f7;--paper:#fff;--ink:#142b35;--muted:#526773;--line:#dce4e8;--edge:#81949d;--accent:#056e60;--deep:#103b3e;--wash:#e2f6ef;--error:#a23a10;--orange:#ffeedc;--focus:#1260d6;--gap:16px;--pad:20px;--round:14px;--mono:ui-monospace,Consolas,monospace}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 "Pretendard","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;font-variant-numeric:tabular-nums;word-break:keep-all}main{max-width:1500px;margin:auto;padding:0 3% 40px}header,section,.flex,.top,.rackhead,.actions{display:flex;align-items:center;gap:8px}.wide{flex:1;min-width:0}header{min-height:76px;gap:14px}header b{font-size:21px;display:flex;align-items:center;gap:11px;letter-spacing:-.7px}h2,p{margin:0}h2{font-size:17px;letter-spacing:-.5px}p,small{font-size:13px;color:var(--muted)}button,select,input,textarea{font:inherit;color:inherit;background:var(--paper);border:1px solid var(--edge);border-radius:8px;min-width:0;padding:8px 11px}input,textarea{display:block;width:100%}input{height:40px}input::placeholder,textarea::placeholder{color:#627681}button,select,summary{cursor:pointer;font-weight:650;min-height:36px}button{display:inline-flex;gap:7px;align-items:center;justify-content:center}button:hover:not(:disabled),select:hover{border-color:var(--accent);background:#eef9f5;color:var(--accent)}button:disabled{opacity:.5;cursor:default}button.go{color:white;background:var(--accent);border-color:var(--accent)}button.go:hover:not(:disabled){color:white;background:#005247}button:active:not(:disabled){transform:translateY(1px)}:focus-visible{outline:3px solid var(--focus);outline-offset:3px}.panel :focus-visible{outline-color:#ffda75}[hidden],:empty#note,:empty#msg{display:none!important}
-svg{flex:none;vertical-align:middle}.icon{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}.layout{display:grid;grid-template-columns:clamp(295px,27%,366px) minmax(0,1fr);gap:20px;align-items:start}
+:root{--bg:#f2f5f7;--paper:#fff;--ink:#142b35;--muted:#526773;--line:#dce4e8;--edge:#81949d;--accent:#056e60;--deep:#103b3e;--wash:#e2f6ef;--error:#a23a10;--orange:#ffeedc;--focus:#1260d6;--gap:16px;--pad:16px;--round:10px;--mono:ui-monospace,Consolas,monospace}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 "Pretendard","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;font-variant-numeric:tabular-nums;word-break:keep-all}main{max-width:1500px;margin:auto;padding:0 2% 40px}header,section,.flex,.top,.rackhead,.actions{display:flex;align-items:center;gap:8px}.wide{flex:1;min-width:0}header{min-height:76px;gap:14px}header b{font-size:21px;display:flex;align-items:center;gap:11px;letter-spacing:-.7px}h2,p{margin:0}h2{font-size:17px;letter-spacing:-.5px}p,small{font-size:13px;color:var(--muted)}button,select,input,textarea{font:inherit;color:inherit;background:var(--paper);border:1px solid var(--edge);border-radius:6px;min-width:0;padding:8px 11px}input,textarea{display:block;width:100%}input{height:40px}input::placeholder,textarea::placeholder{color:#627681}button,select,summary{cursor:pointer;font-weight:650;min-height:36px}button{display:inline-flex;gap:7px;align-items:center;justify-content:center}button:hover:not(:disabled),select:hover{border-color:var(--accent);background:#eef9f5;color:var(--accent)}button:disabled{opacity:.5;cursor:default}button.go{color:white;background:var(--accent);border-color:var(--accent)}button.go:hover:not(:disabled){color:white;background:#005247}button:active:not(:disabled){transform:translateY(1px)}:focus-visible{outline:3px solid var(--focus);outline-offset:3px}[hidden],:empty#note,:empty#msg{display:none!important}
+svg{flex:none;vertical-align:middle}.icon{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}.layout{display:grid;grid-template-columns:clamp(258px,22%,308px) minmax(0,1fr);gap:16px;align-items:start}
 aside{position:sticky;top:16px;display:grid;gap:var(--gap)}article,.report,dialog{background:var(--paper);border:1px solid var(--line);border-radius:var(--round);padding:var(--pad);box-shadow:0 2px 4px #19333b04}#reset{background:transparent;color:var(--muted);border-color:transparent}#reset:hover,#removeBox:hover{color:var(--error);background:var(--orange)}#prep h2,#output h2{display:flex;gap:8px;align-items:center}h2 svg{color:var(--accent)}label{display:block;font-weight:650;margin:16px 0 6px}#boxInfo{font-size:13px;font-weight:700;color:var(--accent)}#paste{margin-top:8px;background:#f6fcfa;border:1.5px dashed #539586;min-height:110px;padding:15px;resize:vertical}#paste:focus{background:#fff}#prep p,#output p{margin-top:9px}#removeBox{padding:4px 0;color:var(--muted);font-size:13px;border:0;background:none}#apply{margin-top:8px}#reportTop{width:100%;margin-top:16px;min-height:42px}#reportTop:disabled{opacity:1;background:#ebf0f2;border-color:var(--line);color:#586c77}.hint{display:flex;align-items:flex-start;gap:7px;margin:0 4px}.hint svg{margin-top:2px}
 #view{display:grid;gap:14px;min-width:0}.stats{display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:0;padding:18px 0}.stats>div{padding:0 clamp(14px,2vw,32px);border-left:1px solid var(--line)}.stats>div:first-child{border:0}.stats span{color:var(--muted);font-size:13px;font-weight:600}.stats b{font-size:25px;letter-spacing:-.5px;margin-right:4px}.stats strong{display:block;font-weight:500}.stats .complete{color:var(--accent)}.warn,.wrong b{color:var(--error)}.notice{background:var(--orange);padding:10px 14px;border-radius:8px;color:var(--error);overflow-wrap:anywhere}
-.empty{display:grid;place-items:center;text-align:center;min-height:402px;padding:36px;background:radial-gradient(ellipse at 50% 33%,#ecfaf7,white 62%)}.empty h2{font-size:21px;margin:12px 0 6px}.empty p{font-size:14px}.empty svg{width:260px;max-width:100%}
-.panel{background:var(--deep);color:white;border:0;padding:16px var(--pad)}.panel small{color:#d2e8e7}.panel h2{font-size:18px}.panel select,.panel button:not(.go){background:#ffffff0a;border:1px solid #8aaeb0;color:white}.panel option{color:var(--ink);background:white}.panel button:not(.go):hover:not(:disabled){background:#24595d;color:white}.panel .go{background:#91f0cc;color:#073e34;padding-inline:20px}.panel .go:hover:not(:disabled){background:#c6ffe7;color:#073e34}#call{background:#092e32;color:white;font:14px/1.5 var(--mono);border-color:#649193;word-break:break-all;resize:vertical;min-height:42px;flex:1}.actions{margin-top:12px}.panel select{max-width:34%}.panel select:last-child{max-width:22%}
-.rack{padding:0;overflow:clip}.rackhead{padding:10px 16px;background:#f8fafb;border-bottom:1px solid var(--line)}.rackhead strong{font:700 18px var(--mono)}.rackhead svg{color:var(--accent)}.rackhead progress{width:72px;height:7px;accent-color:var(--accent)}.entry{display:grid;grid-template-columns:106px minmax(120px,1fr) minmax(88px,auto) 142px;align-items:center;gap:14px;padding:12px 16px;border-bottom:1px solid var(--line)}.entry:last-child{border-bottom:0}.entry:hover{box-shadow:inset 3px 0 var(--accent)}.entry small{display:block;font-size:12px}.slot{display:flex;align-items:center;gap:10px}.slot strong{font:700 22px var(--mono);overflow-wrap:anywhere;min-width:0}em{font-style:normal;font-weight:bold;font-size:13px;border-radius:6px;color:#05614f;background:#daf4ea;padding:4px 7px;flex:none}.back{color:#4a3e94;background:#ece8ff}.barcode{font:15px/1.5 var(--mono);overflow-wrap:anywhere}mark{background:#fff0ac;color:#352800;border-radius:4px;padding:1px 3px;font-weight:bold;font-size:18px}.quantity{text-align:right;overflow-wrap:anywhere}.quantity b{font-size:19px}.entry section{justify-content:end;gap:6px}.entry button{min-width:56px;padding:6px 8px}.entry button+button{min-width:78px}.matched{background:#f1fbf7}.wrong{background:#fff6ec}.wrong button:last-child{color:var(--error);border-color:#b34d1a}.wrong small.warn{font-weight:bold}.report{padding:6px 16px}.report summary{line-height:38px;color:var(--accent)}.report p,.report textarea{margin:8px 0}.report textarea{font:13px var(--mono);white-space:pre;resize:vertical}
+.empty{display:grid;place-items:center;text-align:center;min-height:460px;padding:36px;background:radial-gradient(ellipse at 50% 33%,#ecfaf7,white 62%)}.empty h2{font-size:21px;margin:12px 0 6px}.empty p{font-size:14px}.empty svg{width:260px;max-width:100%}
+.panel{display:flex;gap:10px;align-items:center;padding:10px 12px}
+.panel select{padding:6px 8px}#batch{width:126px}.panel h2{font-size:15px}
+.actions{flex:1;min-width:0}#call{flex:1;resize:none;font:14px/20px var(--mono);height:38px;white-space:pre;overflow:auto;background:#f4f7fa;border-color:var(--line);scrollbar-width:thin}
+.sheet{background:white;border:1px solid var(--line);border-radius:9px}
+.cols{display:grid;grid-template-columns:1.1fr 1.1fr 2fr 1fr 1fr .8fr 1fr;align-items:center;text-align:center;gap:10px;padding:6px 16px}
+.cols>:nth-child(-n+3){text-align:left}
+.labels{background:#e7edf3;color:#425368;font-size:13px;font-weight:bold;border-radius:8px 8px 0 0;padding-block:8px;position:sticky;top:0;z-index:1}
+.rack+.rack{border-top:2px solid #c4d0de}.entry+.entry{border-top:1px solid #e8edf4}
+.entry:hover{box-shadow:inset 3px 0 var(--accent);background-color:#f6faff}
+.entry small{display:block;color:var(--muted);font:12px/16px "Malgun Gothic",system-ui}
+.rid strong{font:700 17px var(--mono);letter-spacing:-.5px}
+.slot{display:flex;align-items:center;gap:9px}.slot strong{font:700 22px var(--mono);overflow-wrap:anywhere}
+em{font-style:normal;font-weight:bold;font-size:13px;border-radius:5px;color:#05614f;background:#daf4ea;padding:4px 7px;flex:none}.back{color:#4a3e94;background:#ece8ff}
+.barcode{font:16px/1.4 var(--mono);overflow-wrap:anywhere}mark{background:#ffec99;color:#352800;border-radius:4px;padding:1px 3px;font-weight:bold;font-size:18px}
+.qty{font-size:25px;letter-spacing:-.6px}.qty,.diff,.actual{overflow-wrap:anywhere;min-width:0}.entry button{padding:4px;min-height:36px}.actual{color:var(--muted);border-color:#c1cedb}
+.diff{color:#667786;font-size:17px}.ok{font-size:19px;color:var(--accent);min-height:40px!important;background:#ecfaf5;border-color:#86bfb2}
+.matched{background:#f3fbf8}.matched .diff{color:var(--accent)}.wrong{background:#fff6ec}.wrong .diff{color:var(--error)}
+.matched .actual,.wrong .actual{font-size:18px;color:inherit}
+.report{padding:6px 16px}.report summary{line-height:38px;color:var(--accent)}.report p,.report textarea{margin:8px 0}.report textarea{font:13px var(--mono);white-space:pre;resize:vertical}
 dialog{width:min(390px,92vw);color:inherit;padding:24px}dialog::backdrop{background:#102f3c70}dialog p{margin:8px 0 16px;overflow-wrap:anywhere}#actual{font-size:20px;height:48px}#delta{font-weight:700;font-size:15px}#undo{margin-top:12px;width:100%}#note{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);padding:12px 20px;background:var(--ink);color:white;border-radius:10px;box-shadow:0 6px 25px #00212725;max-width:94%}
-@media(max-width:1100px){:root{--pad:16px}main{padding-inline:16px}.layout{gap:14px}.entry{gap:8px;padding:10px 12px;grid-template-columns:94px minmax(100px,1fr) minmax(75px,auto) 140px}.panel .go{padding-inline:10px}}
-@media(max-width:930px){main{max-width:800px}.layout{grid-template-columns:minmax(0,1fr)}aside{position:static;grid-template-columns:1.25fr 1fr}.hint{display:none}#paste{min-height:64px}.empty{min-height:220px;padding:16px}.empty svg{width:144px}.empty h2{margin-top:2px}}
-@media(max-width:620px){aside{grid-template-columns:minmax(0,1fr)}.entry{grid-template-columns:1fr 1fr}.quantity{text-align:left}.top,.actions,section{flex-wrap:wrap}.panel select,.panel select:last-child{max-width:100%}.panel h2,#call{flex-basis:100%}.stats{grid-template-columns:1fr 1fr;row-gap:12px}header small{display:none}header b{font-size:17px}}
-@media(max-height:660px){aside{position:static}}
-
-/* Desktop count list: keep the same vertical rhythm before and after checks. */
-header{min-height:60px}
-#view{gap:9px}
-.stats{padding:9px 0}
-.stats>div{display:flex;align-items:center;justify-content:center;gap:9px;flex-wrap:wrap;padding:0 6px}
-.stats b{font-size:18px;margin-right:2px}
-.stats strong{line-height:1.4}
-.panel{padding:10px 14px}
-.panel h2{font-size:16px}
-.panel .go{padding:8px 12px;min-height:38px}
-#call{height:38px;min-height:38px;resize:none;overflow:auto;white-space:pre;scrollbar-width:thin;line-height:20px;padding:7px 9px}
-.actions{margin-top:7px;min-width:0}
-.rackhead{padding:6px 15px}
-.rackhead strong{font-size:17px}
-#view>section h2{font-size:16px}
-.entry{padding-block:6px}
-.entry .quantity{display:flex;flex-direction:column;align-items:flex-end}
-.entry .quantity b{font-size:26px;line-height:1.1;letter-spacing:-.6px}
-.quantity b span{font-size:14px;margin-left:3px}
-.quantity small{line-height:18px}
-.entry button:first-child{min-width:82px;min-height:44px;font-size:18px;font-weight:750;padding:5px 9px;border-color:var(--accent)}
-.entry button:first-child:not(.go){color:var(--accent)}
-.entry button+button{min-width:59px;min-height:36px;font-size:13px;padding-inline:5px}
-.entry button:last-child{white-space:nowrap}
-@media(min-width:621px){
- .entry{grid-template-columns:102px minmax(114px,1fr) minmax(105px,auto) 166px}
- .entry button+button{width:77px}
-}
-@media(min-width:1200px){
- .panel{display:flex;align-items:center;gap:10px}
- .panel .top{flex:none}
- .panel select,.panel select:last-child{max-width:none;padding:7px 5px}
- #batch{width:132px}
- .actions{flex:1;margin:0}
-}
-@media(max-width:620px){.entry .quantity{align-items:flex-start}.entry section{flex-wrap:wrap}.stats>div{gap:4px}}
+header{min-height:64px;gap:10px;flex-wrap:wrap}.shift,#reportTop:not(:disabled){color:var(--accent);border-color:#a0bdbb}
+.fields{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0 18px}.fields label,section label{font-size:13px;margin:0;min-width:0}.fields input{margin-top:4px;height:36px}#paste{min-height:80px;padding:10px}#msg:not(:empty){margin-top:10px}
+#view{gap:10px}.stats{padding:10px 0}.stats>div{display:flex;align-items:center;justify-content:center;gap:8px;padding:0 3px}.stats b{font-size:19px}.stats strong{line-height:1.4}
+#manual textarea{margin-block:12px}
+@media(max-width:1180px){.panel{display:grid;gap:7px}.tip{display:none}main{padding-inline:12px}.cols{gap:5px;padding-inline:9px}.rid strong,.barcode{font-size:15px}}
+@media(max-width:990px){.layout{grid-template-columns:1fr}aside{position:static;grid-template-columns:2fr 1fr}.hint{grid-column:1/-1}.sheet{overflow:auto}.cols{min-width:690px}header{padding:8px 0}}
+@media(max-width:640px){aside{display:block}.stats>div{flex-direction:column}.panel .top{flex-wrap:wrap}.panel h2{flex:none}#saveState{display:none}}
+@media(max-height:700px){aside{position:static}}
 </style>
 <svg style="position:absolute;width:0;height:0" aria-hidden="true"><defs>
 <symbol id="rack" viewBox="0 0 24 24"><path d="M3 3v18M21 3v18M3 5h18M3 12h18M3 19h18M11 5v7M15 12v7"/></symbol>
@@ -57,19 +41,24 @@ header{min-height:60px}
 <symbol id="dup" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M15 5V3H4v13h1"/></symbol>
 <symbol id="resetIcon" viewBox="0 0 24 24"><path d="M3 5v6h6M4 10a8 8 0 1 1 1 7"/></symbol>
 </defs></svg>
-<main><header><b><svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="10" fill="#056e60"/><use href="#rack" x="6" y="6" width="24" height="24" stroke="#fff" stroke-width="2" stroke-linecap="round" fill="none"/></svg>AGV 재고조사</b><small class=wide id=saveState></small><button id=reset><svg class=icon aria-hidden=true><use href="#resetIcon"/></svg>작업 초기화</button></header>
+<main><header><b><svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="10" fill="#056e60"/><use href="#rack" x="6" y="6" width="24" height="24" stroke="#fff" stroke-width="2" stroke-linecap="round" fill="none"/></svg>AGV 재고조사</b><small class=wide id=saveState></small><button class=shift onclick="shiftCopy(true)">로그인 문구 복사</button><button class=shift onclick="shiftCopy(false)">로그아웃 문구 복사</button><button id=reset><svg class=icon aria-hidden=true><use href="#resetIcon"/></svg>작업 초기화</button></header>
 <div class=layout><aside><article id=prep><h2><svg class=icon aria-hidden=true><use href="#clip"/></svg>작업 준비</h2>
-<label for=worker>작업자 ID</label><input id="worker" autocomplete="off" spellcheck="false" placeholder="본인 사번 입력" oninput="setWorker(this.value)">
+<div class=fields>
+<label>작업자 ID<input id=worker autocomplete=off spellcheck=false placeholder="사번" oninput="setWorker(this.value)"></label>
+<label>이름<input id=who autocomplete=off placeholder="로그인용" oninput="persist()"></label>
+<label>3층 PPS 번호<input id=station inputmode=numeric autocomplete=off placeholder="번호" oninput="persist()"></label>
+<label>처리 IPR 개수<input id=ipr inputmode=numeric autocomplete=off placeholder="개수" oninput="persist()"></label></div>
 <section><label class=wide for=paste>박스별 재고</label><span id=boxInfo aria-live=polite>0박스 / 0건</span></section>
-<textarea id=paste rows=3 placeholder="여기를 클릭하고 한 박스씩 붙여넣기" aria-describedby=help></textarea>
-<p id=help>한 번에 한 박스씩 붙여넣으세요. 모든 행의 위치, 바코드, 수량이 같으면 중복으로 제외해요.</p>
+<textarea id=paste rows=3 placeholder="현재 재고를 여기에 붙여넣기" aria-describedby=help></textarea>
+<p id=help>한 번 붙여넣을 때마다 한 박스가 추가돼요. 같은 박스는 자동으로 걸러요.</p>
 <div id=msg role=alert></div><section><button id=apply class=go hidden>입력한 박스 추가</button><button id=removeBox hidden>마지막 박스 삭제</button></section></article>
 <article id=output><h2><svg class=icon aria-hidden=true><use href="#dup"/></svg>회사 엑셀</h2>
 <button disabled id=reportTop onclick="copy('result')">A~F열 복사</button>
-<p id=reportHint>박스 사이에 한 줄을 비워요. G열 IPR은 직접 입력하세요.</p></article>
+<p id=reportHint>D열 전산 · E열 실물 · F열 차이<br>박스 사이는 한 줄씩 비워요. G열 IPR은 직접 입력하세요.</p></article>
 <p class=hint>공용 PC에서는 퇴근 전 ‘작업 초기화’로 사번과 작업 내역을 지워 주세요.</p></aside>
 <div id=view></div></div></main>
-<dialog id=form aria-labelledby=where><h2 id=where></h2><p id=which></p><label for=actual>직접 센 수량</label><input type=text id=actual inputmode=numeric oninput="preview()" placeholder="직접 센 수량"><p id=delta aria-live=polite class=warn></p><section><button onclick="$('form').close()">취소</button><button class="wide go" id=commit onclick="finish()">저장</button></section><button id=undo onclick="finish(true)">확인 취소</button></dialog><div id=note role=status></div>
+<dialog id=form aria-labelledby=where><h2 id=where></h2><p id=which></p><label for=actual>실물 수량</label><input type=text id=actual inputmode=numeric oninput="preview()" placeholder="실물 수량"><p id=delta aria-live=polite class=warn></p><section><button onclick="$('form').close()">취소</button><button class="wide go" id=commit onclick="finish()">저장</button></section><button id=undo onclick="finish(true)">확인 취소</button></dialog><div id=note role=status></div>
+<dialog id=manual><h2>문구를 직접 복사하세요</h2><textarea readonly id=phrase aria-label="보고 문구" rows=5></textarea><button onclick="$('manual').close()">닫기</button></dialog>
 <script>
 const $=s=>document.getElementById(s),esc=x=>String(x??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
 let items=[],size=3,page=0,timer
@@ -78,20 +67,38 @@ const rack=/^([A-Z]\d+)([BF])([0-9A-Z]+)$/
 function scientific(value){
   return /^[+-]?(?:\d+(?:[.,]\d*)?|[.,]\d+)e[+-]?\d+$/i.test(String(value).trim())
 }
+const unit=x=>/^(?:pcs?|ea|개|box|set|pack|kg)$/i.test(String(x??'').trim())
+function changeBatchSize(value){
+ const first=page*size
+ size=Number(value)
+ page=Math.floor(first/size)
+ work()
+}
 function parse(rows){let all=[],bin=-1,code=-1,num=-1,mark=-1,bad=0,real=-1,person=-1
 for(let row of rows){let h=row.map(x=>String(x).trim().replace(/\s/g,'').toLowerCase()),b=h.indexOf('rackbin')
 if(b>=0){bin=b;real=h.indexOf('실물');person=h.indexOf('작업자');code=h.findIndex(x=>['sku바코드','상품바코드','바코드','skubarcode','barcode','productbarcode'].includes(x));num=h.findIndex(x=>['재고수량','전산','전산수량'].includes(x));mark=h.includes('차이')?h.indexOf('차이'):h.indexOf('확인');continue}
-let i=bin>=0?bin:row.findIndex(x=>rack.test(String(x).trim().toUpperCase())),id=String(row[i]??'').trim().toUpperCase(),m=id.match(rack)
-// Check barcodes even when the location is malformed and the row will be skipped.
-if(code>=0 && scientific(row[code])) all.hasExponent=true
+row=row.map(x=>String(x).trim())
+const location=x=>rack.test(String(x).toUpperCase())
+// WMS may omit empty SKU ID and brand cells. Locate the unit, not a fixed offset from Rack bin.
+const atUnit=row.findIndex((x,j)=>location(x)&&unit(row[j+1]))
+const i=atUnit>=0?atUnit:bin>=0?bin:row.findIndex(location)
+const id=(row[i]||'').toUpperCase(),m=id.match(rack)
+const raw=atUnit>=0 || (i===8&&row.length>=11&&bin<0)
+const barcodeAt=code>=0?code:raw?(i>=6?3:i===1?0:-1):bin>=0?-1:i===1&&row.length===3?0:i+1
+const barcode=row[barcodeAt]||''
+if(scientific(barcode)||(!m&&scientific(row[3])))all.hasExponent=true
 if(!m){if(bin>=0&&(id||row[code]||row[num]))bad++;continue}
-let raw=i>=8&&(/pcs/i.test(row[i+1]||'')||i===8&&row.length>=11)
-let qty=real>=0?row[real]??'':row[num>=0?num:bin>=0?'none':i+2]??'',status=String(row[mark]??'').trim(),actual=null
-if(/^o$/i.test(status))actual=number(qty)
-else if(/^[+-]?[0-9]+$/.test(status)&&number(qty)!==null&&number(qty)+Number(status)>=0)actual=number(qty)+Number(status)
-all.push({id,r:m[1],side:m[2],slot:m[3],code:row[code>=0?code:bin>=0?'none':raw?i-5:i+1]||'',qty,actual,person:row[person]||'',ok:actual!==null})}all.bad=bad;return all}
+if(unit(barcode)||!barcode||barcodeAt===i)all.invalidCode=true
+let qty=raw && (num<0||bin!==i)?row[i+2]:row[num>=0?num:real>=0?real:i+2]
+if(real>=0&&!qty)qty=row[real]
+if(number(qty)===null)all.invalidQty=true
+let status=row[mark]||'',actual=real>=0&&row[num]?number(row[real]):null
+if(actual===null&&/^o$/i.test(status))actual=number(qty)
+else if(actual===null&&/^[+-]?[0-9]+$/.test(status)&&number(qty)!==null&&number(qty)+Number(status)>=0)actual=number(qty)+Number(status)
+all.push({id,r:m[1],side:m[2],slot:m[3],code:barcode,qty,actual,person:row[person]||'',ok:actual!==null})}all.bad=bad;return all}
 
 async function copy(id){
+if(id==='result'&&items.some(a=>unit(a.code)))return toast('기존 박스의 상품바코드를 먼저 확인하세요.')
 let el=$(id),data=id==='result'?result():el.value
 try{await navigator.clipboard.writeText(data)}catch{
 if(id==='result'){document.querySelector('.report').open=true;el.value=data}
@@ -99,13 +106,33 @@ el.focus();el.select();try{if(!document.execCommand('copy'))throw Error()}catch{
 toast(id==='result'?boxCount()+'박스 · A~F열 복사 완료':(page+1)+'차 호출 목록 복사 완료')}
 const key='agv.boxes.3'
 let worker='',editing=-1,saved=false
+const shiftFields=['who','station','ipr']
+function checkedCount(){return items.filter(a=>a.ok).length}
+function shiftMessage(login,now=new Date()){
+ const time=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Seoul',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(now).replace(/^0/,'')
+ return login?worker.trim()+' ('+time+') 로그인했습니다 /'+$('who').value.trim():
+ '3층 '+$('station').value.trim()+'번 pps 로그아웃\n'+worker.trim()+'\n처리 RACK BIN 개수: '+checkedCount()+'개\n처리 IPR 개수: '+number($('ipr').value)+'개'
+}
+async function shiftCopy(login){
+ for(const [id,label] of (login?[['worker','사번'],['who','이름']]:[['worker','사번'],['station','PPS 번호'],['ipr','IPR 개수']])){
+  const value=$(id).value.trim()
+  if(!value||(id==='station'&&!/^[0-9]+$/.test(value))||(id==='station'&&!(number(value)>0))||(id==='ipr'&&number(value)===null)){
+    $(id).focus();return toast(label+' 입력을 확인하세요.')
+  }
+ }
+ const message=shiftMessage(login)
+ try{await navigator.clipboard.writeText(message)}
+ catch{$('phrase').value=message;$('manual').showModal();$('phrase').select();return}
+ toast(login?'로그인 문구 복사 완료':'로그아웃 문구 복사 완료 · Rack bin '+checkedCount()+'건')
+}
 function persist(){
-try{if(!items.length){sessionStorage.removeItem(key);return}
-sessionStorage.setItem(key,JSON.stringify({worker,page,size,items,bad:items.bad}));saved=true}
+try{const fields=shiftFields.map(id=>$(id).value)
+if(!items.length&&!worker&&!fields.some(Boolean)){sessionStorage.removeItem(key);return}
+sessionStorage.setItem(key,JSON.stringify({worker,fields,page,size,items,bad:items.bad}));saved=true}
 catch{saved=false;try{sessionStorage.removeItem(key)}catch{}}
 }
 function restore(){
-try{let d=JSON.parse(sessionStorage.getItem(key));if(!d?.items?.length)return
+try{let d=JSON.parse(sessionStorage.getItem(key));if(!Array.isArray(d?.items))return;shiftFields.forEach((id,i)=>$(id).value=d.fields?.[i]??"")
 items=d.items;items.bad=d.bad;worker=d.worker;size=d.size;page=d.page
 $('worker').value=worker;work();toast('작업을 복원했어요')}catch{$('msg').textContent='이 브라우저에서 임시 저장을 확인할 수 없어요.'}}
 function number(x){let s=String(x??'').trim();return /^(?:\d+|\d{1,3}(?:,\d{3})+)$/.test(s)&&Number.isSafeInteger(+s.replaceAll(',',''))?+s.replaceAll(',',''):null}
@@ -116,7 +143,7 @@ function toggle(i){
 let a=items[i];if(gap(a)||number(a.qty)===null)return edit(i)
 a.ok=!a.ok;a.actual=a.ok?number(a.qty):null;work()}
 function edit(i){
-editing=i;let a=items[i];$('where').textContent=a.id+'  /  재고 '+(number(a.qty)??'미확인')
+editing=i;let a=items[i];$('where').textContent=a.id+'  /  전산 '+(number(a.qty)??'미확인')
 $('which').textContent='상품바코드 '+(a.code||'없음')
 $('actual').value=a.actual??'';$('undo').hidden=!a.ok;preview();$('form').showModal();$('actual').focus();$('actual').select()}
 function preview(){let n=number($('actual').value),q=number(items[editing].qty)
@@ -126,21 +153,21 @@ function finish(clear=false){let a=items[editing],n=number($('actual').value);if
 a.ok=!clear;a.actual=clear?null:n;$('form').close();work()}
 function safe(x){return String(x??'').replace(/[\t\r\n]/g,' ').replace(/^\s*[=+@-]/,"'$&")}
 function workerNotice(){return worker.trim()?'A열 작업자 ID　'+worker.trim()+' (전체 '+items.length+'행)':'작업자 ID를 입력하면 A열에 표시돼요. 지금은 빈칸이에요.'}
-function setWorker(value){worker=value;if(!items.length)return;persist();$('result').value=result();$('personPreview').textContent=workerNotice()}
+function setWorker(value){worker=value;persist();if(!items.length)return;$('result').value=result();$('personPreview').textContent=workerNotice()}
 function boxCount(){return items.length?(items[items.length-1].box||1):0}
 function boxInfo(){
 $('boxInfo').textContent=boxCount()+'박스 / '+items.length+'건'
 $('removeBox').hidden=!items.length
 }
-function result(){return items.map((a,i)=>(i&&(a.box||1)!==(items[i-1].box||1)?'\t\t\t\t\t\n':'')+[safe(worker.trim()),a.id,safe(a.code),'',number(a.qty)??'',diff(a)===null?'':gap(a)?diff(a):'O'].join('\t')).join('\n')}
+function result(){return items.map((a,i)=>(i&&(a.box||1)!==(items[i-1].box||1)?'\t\t\t\t\t\n':'')+[safe(worker.trim()),a.id,safe(a.code),number(a.qty)??'',a.ok?a.actual:'',diff(a)===null?'':gap(a)?diff(a):'O'].join('\t')).join('\n')}
 function exportPanel(){return `<details class="report"><summary>회사 엑셀 복사 내용 확인</summary>
 <p id="personPreview">${esc(workerNotice())}</p>
-<p>A 작업자 / B Rack bin / C 상품바코드 / D 빈칸 / E 실물 / F 차이</p>
-<p>E열은 원본 재고 수량을 유지해요. F열은 일치하면 O, 다르면 직접 센 수량에서 원본 수량을 뺀 값, 미확인은 빈칸이에요.</p>
+<p>A 작업자 / B Rack bin / C 상품바코드 / D 전산 / E 실물 / F 차이</p>
+<p>원본 재고는 D열에 들어가요. E열에는 확인한 실물 수량이 들어가요. F열은 일치하면 O, 다르면 실물에서 전산을 뺀 값이에요.</p>
 <p>${boxCount()}박스, 총 ${items.length}건을 붙여넣은 순서대로 복사해요. 박스 사이에만 한 행을 비워요. 회사 장표의 빈 A열 첫 칸에 붙여넣고 G열에 IPR을 직접 적으세요. 바코드의 앞자리 0을 유지하려면 C열을 텍스트로 설정하세요.</p>
 <button class="go" onclick="copy('result')">A~F열 복사</button><textarea aria-label="엑셀 복사 내용" readonly id="result" rows="4">${esc(result())}</textarea></details>`}
 function stats(total,done){
-return `<article class=stats aria-label="작업 현황">${[['전체 렉',total,'대',''],['조사 대상',items.length,'건',''],['확인 완료',done,'건','complete'],['수량 차이',items.filter(gap).length,'건',items.some(gap)?'warn':'']].map(([label,value,unit,cls])=>'<div><span>'+label+'</span><strong class="'+cls+'"><b>'+value+'</b>'+unit+'</strong></div>').join('')}</article>`}
+return `<article class=stats aria-label="작업 현황">${[['전체 렉',total,'대',''],['조사 대상',items.length,'건',''],['처리 Rack bin',done,'건','complete'],['수량 차이',items.filter(gap).length,'건',items.some(gap)?'warn':'']].map(([label,value,unit,cls])=>'<div><span>'+label+'</span><strong class="'+cls+'"><b>'+value+'</b>'+unit+'</strong></div>').join('')}</article>`}
 function emptyState(){return stats(0,0)+`<article class=empty><div>
 <svg viewBox="0 0 260 168" aria-hidden="true">
 <defs><g id="pack"><path fill="#e8ac58" d="M0 0l32 7v24L0 24z"/><path fill="#ffda9e" d="M0 0l19-7 32 7-19 7z"/><path fill="#bc7939" d="M32 7l19-7v24l-19 7z"/><path fill="#fff1c4" d="M13 3l19-7 6 1-19 7v8l-6-1z"/><path stroke="#774922" stroke-width="2" d="M5 18l8 2"/></g></defs>
@@ -155,34 +182,40 @@ function emptyState(){return stats(0,0)+`<article class=empty><div>
 <path d="M72 108V23l79 17v85m-79-20 79 17 42-17M72 64l79 17 42-17M72 23l45-16 76 16-42 17" fill="none" stroke="#196760" stroke-width="6" stroke-linejoin="round"/>
 <circle cx="187" cy="103" r="21" fill="#087866" stroke="white" stroke-width="4"/><path d="M179 103l6 6 11-13" fill="none" stroke="white" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>
-<h2>첫 박스의 재고를 붙여넣으세요</h2><p>렉 3대씩 호출 목록을 만들고, 같은 렉의 앞뒤 칸을 함께 보여줘요.</p></div></article>`}
+<h2>첫 박스의 재고를 붙여넣으세요</h2><p>렉 ${size}대씩 호출 목록을 만들고, 같은 렉의 앞뒤 칸을 함께 보여줘요.</p></div></article>`}
 function work(){
 let focusId=document.activeElement?.id
 persist();boxInfo();$('reportTop').disabled=!items.length
 $('saveState').textContent=items.length?(saved?'이 탭에 임시 저장됨':'임시 저장 불가 · 새로고침 전 복사하세요'):''
 if(!items.length){$('view').innerHTML=emptyState();return}
 let groups=new Map();items.forEach((a,i)=>{if(!groups.has(a.r))groups.set(a.r,[]);groups.get(a.r).push(i)})
-let keys=[...groups.keys()],max=Math.ceil(keys.length/size),cur=keys.slice(page*size,page*size+size),ids=cur.flatMap(k=>groups.get(k)),done=items.filter(a=>a.ok).length
+let keys=[...groups.keys()],max=Math.ceil(keys.length/size),cur=keys.slice(page*size,page*size+size),ids=cur.flatMap(k=>groups.get(k)),done=checkedCount()
 let batches=Array.from({length:max},(_,i)=>{let ar=keys.slice(i*size,i*size+size).flatMap(k=>groups.get(k)).map(j=>items[j]),n=ar.filter(a=>a.ok).length,g=ar.filter(gap).length
 return (i+1)+'차 '+(n===ar.length?'완료':n+'/'+ar.length)+(g?' · 차이 '+g:'')})
 let missing=items.filter(a=>number(a.qty)===null||!a.code).length
 let sci=items.filter(a=>scientific(a.code)).length
 $('view').innerHTML=stats(keys.length,done)+`
+${items.some(a=>unit(a.code))?'<p class=notice>이전 작업에 단위가 바코드로 저장됐어요. 잘못된 박스를 삭제한 뒤 원본을 다시 붙여넣으세요. 엑셀 복사가 중지됐어요.</p>':''}
 ${sci?'<p class=notice>지수 표기 바코드 '+sci+'건이 있어요. 끝자리를 원본에서 확인하세요.</p>':''}
 ${items.bad?'<p class=notice>위치 오류 '+items.bad+'행 제외 · 호출 전 원본을 확인하세요.</p>':''}
 ${missing?'<p class=notice>원본 수량 또는 바코드가 없는 행 '+missing+'건</p>':''}
-<article class=panel><div class=top><h2 class=wide>로봇 호출</h2><small>${cur.length}대 · ${ids.length}건</small><select id=batch aria-label="차수" onchange="page=+this.value;work()">${batches.map((b,i)=>'<option value="'+i+'" '+(page===i?'selected':'')+'>'+b+'</option>').join('')}</select><select id=batchSize aria-label="호출 대수" onchange="size=+this.value;page=0;work()">${[1,2,3,4,5,10].map(x=>'<option value="'+x+'" '+(size===x?'selected':'')+'>'+x+'대씩</option>').join('')}</select></div>
+<article class=panel><div class=top><h2 class=wide>로봇 호출</h2><small>${cur.length}대 · ${ids.length}건</small><select id=batch aria-label="차수" onchange="page=+this.value;work()">${batches.map((b,i)=>'<option value="'+i+'" '+(page===i?'selected':'')+'>'+b+'</option>').join('')}</select><select id=batchSize aria-label="호출 대수" onchange="changeBatchSize(this.value)">${[1,2,3,4,5,10].map(x=>'<option value="'+x+'" '+(size===x?'selected':'')+'>'+x+'대씩</option>').join('')}</select></div>
 
 <div class=actions><textarea aria-label="호출할 전체 위치" readonly id=call rows=1 wrap=off>${ids.map(i=>items[i].id).join(',')}</textarea><button class=go onclick="copy('call')"><svg class=icon aria-hidden=true><use href="#dup"/></svg>호출 목록 복사</button></div></article>
-<section><h2 class=wide>렉별 확인　${page+1} / ${max}차</h2><button id=prev ${page?'':'disabled'} onclick="page--;work()">‹ 이전</button><button id=next ${page+1<max?'':'disabled'} onclick="page++;work()">다음 ›</button></section>`+
+<section><h2 class=wide>재고 확인　${page+1} / ${max}차</h2><small class=tip>O를 누르면 실물에 전산 수량이 입력돼요.</small><button id=prev ${page?'':'disabled'} onclick="page--;work()">‹ 이전</button><button id=next ${page+1<max?'':'disabled'} onclick="page++;work()">다음 ›</button></section><div class=sheet><div class="cols labels"><span>렉 번호</span><span>방향 · 칸</span><span>상품바코드</span><span>전산</span><span>실물</span><span>차이</span><span>확인</span></div>`+
 cur.map(k=>{let list=groups.get(k),count=list.filter(i=>items[i].ok).length
-return `<article class=rack><div class=rackhead><svg class=icon aria-hidden=true><use href="#rack"/></svg><strong class=wide>${k}</strong><progress aria-label="렉 확인" value="${count}" max="${list.length}"></progress><small>${count} / ${list.length} ${count===list.length?'완료':'확인'}</small></div>`+list.map(i=>{
-let a=items[i],c=String(a.code||''),q=number(a.qty),exp=scientific(c)
-return `<div class="entry ${gap(a)?'wrong':a.ok?'matched':''}"><div class=slot><em class="${a.side==='B'?'back':''}">${a.side==='B'?'뒤 B':'앞 F'}</em><strong>${a.slot}</strong></div>
-<div><small>${a.box||1}번 박스 · 상품바코드</small><div class=barcode>${exp?'<b class=warn>'+esc(c)+'</b>':c?esc(c.slice(0,-4))+'<mark>'+esc(c.slice(-4))+'</mark>':'미입력'}</div></div>
-<div class=quantity><b>${q===null?'미확인':q+'<span>개</span>'}</b>${a.ok?'<small class="'+(gap(a)?'warn':'')+'">실물 '+a.actual+(diff(a)===null?' 확인':' / 차이 '+signed(diff(a)))+'</small>':'<small>재고 수량</small>'}</div>
-<section><button id=ok${i} class="${a.ok&&!gap(a)&&q!==null?'go':''}" aria-label="${a.id} 수량 일치" title="수량 일치 / 확인 취소" aria-pressed="${a.ok&&!gap(a)&&q!==null}" ${q===null||gap(a)?'disabled':''} onclick="toggle(${i})">${a.ok&&!gap(a)&&q!==null?'✓ O':'O'}</button>
-<button id=edit${i} aria-label="${a.id} 차이 입력" onclick="edit(${i})">${gap(a)?'차이 수정':q===null?'실물 입력':'차이'}</button></section></div>`}).join('')+'</article>'}).join('')+exportPanel()
+return '<div class=rack>'+list.map((i,j)=>{
+ const a=items[i],c=String(a.code||''),q=number(a.qty),exp=scientific(c)||unit(c),match=a.ok&&!gap(a)&&q!==null
+ const details=a.id+' '+(a.box||1)+'번 박스'
+ return `<div class="cols entry ${gap(a)?'wrong':a.ok?'matched':''}">
+ <div class=rid>${j?'':`<strong>${k}</strong><small>${count===list.length?'완료':count+' / '+list.length+' 확인'}</small>`}</div>
+ <div class=slot><em class="${a.side==='B'?'back':''}">${a.side==='B'?'뒤 B':'앞 F'}</em><strong>${a.slot}</strong></div>
+ <div class=barcode>${exp?'<b class=warn>'+esc(c)+'</b>':c?esc(c.slice(0,-4))+'<mark>'+esc(c.slice(-4))+'</mark>':'미입력'}<small>${a.box||1}번 박스</small></div>
+ <b class=qty>${q??'–'}</b>
+ <button class=actual id=edit${i} aria-label="${details} 실물 입력" onclick="edit(${i})">${a.ok?a.actual:'입력'}</button>
+ <strong class=diff>${match?'O':gap(a)?signed(diff(a)):'–'}</strong>
+ <button id=ok${i} class="ok ${match?'go':''}" aria-label="${details} 수량 일치" title="전산과 일치 / 확인 취소" aria-pressed="${match}" ${q===null||gap(a)?'disabled':''} onclick="toggle(${i})">${match?'✓ O':'O'}</button>
+ </div>`}).join('')+'</div>'}).join('')+'</div>'+exportPanel()
 if(focusId&&/^(?:ok[0-9]+|edit[0-9]+|batch|batchSize|next|prev)$/.test(focusId)){
 let el=$(focusId);if(el?.disabled)el=$(focusId==='next'?'prev':'next');el?.focus({preventScroll:true})}}
 // Compare whole boxes as multisets without rearranging the export or using check results.
@@ -205,6 +238,8 @@ let rows=text.split(/\r\n?|\n/).map((s,i)=>Object.assign(s.split('\t'),{num:i+1}
 if(added.hasExponent || added.some(a=>scientific(a.code))){
   return rejectBox('지수 표기 바코드가 있어 박스 전체를 추가하지 않았어요. 엑셀에서 바코드 열의 표시 형식을 숫자(소수 0자리)로 바꿔 다시 복사하세요. 원래 바코드와 일치하는지도 확인하세요.')
 }
+if(added.invalidCode)return rejectBox('SKU 바코드를 찾지 못했어요. 열 제목을 포함해 한 박스를 다시 복사하세요.')
+if(added.invalidQty)return rejectBox('재고 수량을 확인할 수 없어요. 열 제목을 포함해 다시 복사하세요.')
 if(!added.length) return rejectBox('박스를 추가하지 못했어요. Rack bin 열을 포함해 다시 붙여넣으세요.')
 const boxes=new Map()
 for(const a of items){
@@ -240,7 +275,7 @@ page=items.length?Math.min(page,Math.ceil(new Set(items.map(a=>a.r)).size/size)-
 work();toast(n+'번 박스를 삭제했어요')}
 
 $('paste').oninput=()=>{$('apply').hidden=!$('paste').value.trim()}
-$('reset').onclick=()=>{if(confirm('사번과 전체 박스의 확인 기록을 모두 지울까요?')){items=[];worker='';page=0;size=3;$('worker').value=$('paste').value='';$('apply').hidden=true;$('msg').textContent='';work();toast('작업을 초기화했어요')}}
+$('reset').onclick=()=>{if(confirm('작업자 정보와 전체 박스의 확인 기록을 모두 지울까요?')){items=[];worker='';shiftFields.forEach(id=>$(id).value='');$('phrase').value='';page=0;size=3;$('worker').value=$('paste').value='';$('apply').hidden=true;$('msg').textContent='';work();toast('작업을 초기화했어요')}}
 $('actual').onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();finish()}}
 workInit()
 function workInit(){ $('view').innerHTML=emptyState();restore() }
