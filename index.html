@@ -49,6 +49,17 @@ header{min-height:52px;gap:10px;flex-wrap:wrap}#reportTop:not(:disabled){color:v
 @media(max-width:958px){.layout{grid-template-columns:1fr}aside{position:static;grid-template-columns:2fr 1fr}.layout:has(.sheet) aside{grid-row:2}.layout:has(.sheet) #view{grid-row:1}.hint{grid-column:1/-1}.sheet{overflow:auto}.cols{min-width:690px}header{padding:8px 0}}
 @media(max-width:640px){aside{display:block}.stats>div{flex-direction:column}.panel .top{flex-wrap:wrap}.panel h2{flex:none}#saveState{display:none}}
 @media(max-height:700px){aside{position:static}}
+.fields{margin-bottom:10px}
+#nextLabel{margin:0 0 12px;font-size:13px}
+#nextLabel input{margin-top:4px;height:36px;font:15px var(--mono)}
+#iprCount{font-weight:500;color:var(--muted)}
+.entry .boxLink{display:block;font:12px/16px var(--mono);min-height:0;padding:1px 0;background:transparent;border:none;color:var(--accent);text-decoration:underline;text-decoration-color:#a4c7c1;text-underline-offset:2px;overflow-wrap:anywhere;text-align:left;max-width:100%}
+.entry .boxLink:hover{background:var(--wash)}
+#iprError,#editError{color:var(--error);font-size:13px;overflow-wrap:anywhere}
+#iprForm section{margin-top:16px}
+#iprForm input{font:17px var(--mono)}
+#iprForm p{margin-bottom:8px}
+#delta{font-size:22px}
 </style>
 <svg style="position:absolute;width:0;height:0" aria-hidden="true"><defs>
 <symbol id="rack" viewBox="0 0 24 24"><path d="M3 3v18M21 3v18M3 5h18M3 12h18M3 19h18M11 5v7M15 12v7"/></symbol>
@@ -61,16 +72,23 @@ header{min-height:52px;gap:10px;flex-wrap:wrap}#reportTop:not(:disabled){color:v
 <div class=fields>
 <label>쿠코드<input id=worker autocomplete=off spellcheck=false placeholder="쿠코드 입력" oninput="setWorker(this.value)"></label>
 <label>3층 PPS 번호<input id=station inputmode=numeric autocomplete=off placeholder="번호" oninput="persist()"></label>
-<label>처리 IPR 개수<input id=ipr inputmode=numeric autocomplete=off placeholder="개수" oninput="persist()"></label></div>
+<label>IPR 개수 <span id=iprCount>자동</span><input id=ipr inputmode=numeric autocomplete=off placeholder="0" oninput="showCount();persist()" title="비우면 등록된 IPR 개수로 자동 집계"></label></div>
+<label id=nextLabel><span id=nextBox>1번 박스</span> IPR · 선택<input id=scan autocomplete=off spellcheck=false placeholder="스캔 또는 직접 입력" oninput="checkScan();persist()"></label>
+<div id=iprError role=alert></div>
 <section><label class=wide for=paste>박스별 재고</label><span id=boxInfo aria-live=polite>0박스</span></section>
 <textarea id=paste rows=2 placeholder="현재 재고 붙여넣기  ·  Ctrl+V" aria-describedby=help></textarea>
-<div id=audit role=status></div><p id=help>한 번에 한 박스씩, A 위치만 추가해요.</p>
+<div id=audit role=status></div><p id=help>A 위치만 추가해요. 바코드 아래 박스 번호를 누르면 IPR을 수정할 수 있어요.</p>
 <div id=msg role=alert></div><section><button id=apply class=go hidden>입력한 박스 추가</button><button id=removeBox hidden>마지막 박스 삭제</button></section></article>
 <article id=output><h2><svg class=icon aria-hidden=true><use href="#dup"/></svg>회사 엑셀</h2>
 <button disabled id=reportTop onclick="copy('result')">A~F열 복사</button>
-<p id=reportHint>D열 전산 · E열 실물 · F열 차이<br>박스 사이는 한 줄씩 비워요. G열 IPR은 직접 입력하세요.</p></article>
+<p id=reportHint>D열 전산 · E열 실물 · F열 차이<br>IPR을 등록하면 박스 첫 행의 G열에 넣어요. 박스 사이는 한 줄씩 비워요.</p></article>
 <p class=hint>공용 PC에서는 퇴근 전 ‘작업 초기화’로 쿠코드와 작업 내역을 지워 주세요.</p></aside>
 <div id=view></div></div></main>
+<dialog id=iprForm aria-labelledby=editTitle>
+<h2 id=editTitle></h2><p>박스 전체에 적용돼요. 비우고 저장하면 IPR을 지워요.</p>
+<label for=editCode>IPR 번호</label><input id=editCode autocomplete=off spellcheck=false oninput="$('editError').textContent=''">
+<div id=editError role=alert></div>
+<section><button onclick="$('iprForm').close()">취소</button><button class="wide go" onclick="saveIpr()">저장</button></section></dialog>
 <dialog id=form aria-labelledby=where><h2 id=where></h2><p id=which></p><label for=actual>실물 수량</label><input type=text id=actual inputmode=numeric oninput="preview()" placeholder="실물 수량"><p id=delta aria-live=polite class=warn></p><section><button onclick="$('form').close()">취소</button><button class="wide go" id=commit onclick="finish()">저장</button></section><button id=undo onclick="finish(true)">확인 취소</button></dialog><div id=note role=status></div>
 <dialog id=manual><h2>문구를 직접 복사하세요</h2><textarea readonly id=phrase aria-label="보고 문구" rows=5></textarea><button onclick="$('manual').close()">닫기</button></dialog>
 <script>
@@ -162,19 +180,66 @@ let el=$(id),data=id==='result'?result():el.value
 try{await navigator.clipboard.writeText(data)}catch{
 if(id==='result'){document.querySelector('.report').open=true;el.value=data}
 el.focus();el.select();try{if(!document.execCommand('copy'))throw Error()}catch{return toast('선택된 내용을 직접 복사하세요.')}}
-toast(id==='result'?boxCount()+'박스 · A~F열 복사 완료':(page+1)+'차 호출 목록 복사 완료')}
+toast(id==='result'?boxCount()+'박스 · '+exportLabel()+' 완료':(page+1)+'차 호출 목록 복사 완료')}
 const key='agv.boxes.3'
 let worker='',editing=-1,saved=false
 const shiftFields=['station','ipr']
+let editingBox=0
+const cleanIpr=value=>String(value||'').trim().toUpperCase()
+function iprTotal(){return new Set(items.map(a=>a.ipr).filter(Boolean)).size}
+function exportLabel(){return iprTotal()?'A~G열 복사':'A~F열 복사'}
+function showCount(){
+ const n=iprTotal()
+ $('ipr').placeholder=String(n)
+ $('iprCount').textContent=$('ipr').value.trim()?'수동':'자동'
+}
+function iprProblem(code,box){
+ if(!code)return ''
+ if(!/^[A-Z0-9][A-Z0-9_-]*$/.test(code))return 'IPR 번호 하나만 입력하세요.'
+ const duplicate=items.find(a=>a.ipr===code&&(a.box||1)!==box)
+ return duplicate?(duplicate.box||1)+'번 박스에 이미 등록한 IPR이에요.':''
+}
+function checkScan(){
+ const message=iprProblem(cleanIpr($('scan').value),0)
+ $('iprError').textContent=message
+ return !message
+}
+$('scan').onkeydown=e=>{
+ if(e.key==='Enter'&&!e.isComposing){
+  e.preventDefault()
+  if(checkScan())$('paste').focus()
+  else $('scan').select()
+ }
+}
+function editIpr(box){
+ editingBox=box
+ $('editTitle').textContent=box+'번 박스 IPR'
+ $('editError').textContent=''
+ $('editCode').value=items.find(a=>(a.box||1)===box)?.ipr||''
+ $('iprForm').showModal()
+ $('editCode').focus()
+ $('editCode').select()
+}
+function saveIpr(){
+ const code=cleanIpr($('editCode').value)
+ const message=iprProblem(code,editingBox)
+ if(message){$('editError').textContent=message;$('editCode').select();return}
+ for(const a of items)if((a.box||1)===editingBox)a.ipr=code
+ $('iprForm').close()
+ work()
+ toast(editingBox+'번 박스 IPR '+(code?'저장':'삭제')+' 완료')
+}
+$('editCode').onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();saveIpr()}}
 function checkedCount(){return items.filter(a=>a.ok).length}
 function shiftMessage(login,now=new Date()){
  const time=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Seoul',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(now).replace(/^0/,'')
  return login?worker.trim()+' ('+time+') 로그인했습니다':
- '3층 '+$('station').value.trim()+'번 pps 로그아웃\n'+worker.trim()+'\n처리 RACK BIN 개수: '+checkedCount()+'개\n처리 IPR 개수: '+number($('ipr').value)+'개'
+ '3층 '+$('station').value.trim()+'번 pps 로그아웃\n'+worker.trim()+'\n처리 RACK BIN 개수: '+checkedCount()+'개\n처리 IPR 개수: '+(number($('ipr').value)??iprTotal())+'개'
 }
 async function shiftCopy(login){
  for(const [id,label] of (login?[['worker','쿠코드']]:[['worker','쿠코드'],['station','PPS 번호'],['ipr','IPR 개수']])){
   const value=$(id).value.trim()
+  if(id==='ipr'&&!value)continue
   if(!value||(id==='station'&&!/^[0-9]+$/.test(value))||(id==='station'&&!(number(value)>0))||(id==='ipr'&&number(value)===null)){
     $(id).focus();return toast(label+' 입력을 확인하세요.')
   }
@@ -186,15 +251,16 @@ async function shiftCopy(login){
 }
 function persist(){
 try{const fields=shiftFields.map(id=>$(id).value)
-if(!items.length&&!worker&&!fields.some(Boolean)){sessionStorage.removeItem(key);return}
-sessionStorage.setItem(key,JSON.stringify({worker,fields,page,size,items,bad:items.bad}));saved=true}
+const scan=$('scan').value
+if(!items.length&&!worker&&!scan&&!fields.some(Boolean)){sessionStorage.removeItem(key);return}
+sessionStorage.setItem(key,JSON.stringify({worker,fields,scan,page,size,items,bad:items.bad}));saved=true}
 catch{saved=false;try{sessionStorage.removeItem(key)}catch{}}
 }
 function restore(){
 try{let d=JSON.parse(sessionStorage.getItem(key));if(!Array.isArray(d?.items))return
 const fields=d.fields?.slice(-2) // Earlier sessions stored a name before station and IPR.
 shiftFields.forEach((id,i)=>$(id).value=fields?.[i]??"")
-items=d.items;items.bad=d.bad;worker=d.worker;size=d.size;page=d.page
+$('scan').value=d.scan||'';items=d.items;items.bad=d.bad;worker=d.worker;size=d.size;page=d.page
 $('worker').value=worker;work();toast('작업을 복원했어요')}catch{$('msg').textContent='이 브라우저에서 임시 저장을 확인할 수 없어요.'}}
 function number(x){let s=String(x??'').trim();return /^(?:\d+|\d{1,3}(?:,\d{3})+)$/.test(s)&&Number.isSafeInteger(+s.replaceAll(',',''))?+s.replaceAll(',',''):null}
 function diff(a){return a.ok&&number(a.qty)!==null?a.actual-number(a.qty):null}
@@ -207,7 +273,7 @@ editing=i;let a=items[i];$('where').textContent=a.id+'  /  전산 '+(number(a.qt
 $('which').textContent='상품바코드 '+(a.code||'없음')
 $('actual').value=a.actual??'';$('undo').hidden=!a.ok;preview();$('form').showModal();$('actual').focus();$('actual').select()}
 function preview(){let n=number($('actual').value),q=number(items[editing].qty)
-$('delta').textContent=n===null?'0 이상의 정수를 입력하세요':q===null?'원본 수량 없음 · 차이 계산 불가':'차이 '+Math.abs(n-q)+'개'
+$('delta').textContent=n===null?'0 이상의 정수를 입력하세요':q===null?'원본 수량 없음 · 차이 계산 불가':n===q?'O':String(Math.abs(n-q))
 $('commit').disabled=n===null}
 function finish(clear=false){let a=items[editing],n=number($('actual').value);if(!clear&&n===null)return
 a.ok=!clear;a.actual=clear?null:n;$('form').close();work()}
@@ -220,14 +286,28 @@ const excluded=items.reduce((n,a)=>n+(a.excluded||0),0)
 $('audit').textContent=items.length?'원본 '+(items.length+excluded+(items.bad||0))+'건 · 추출 '+items.length+'건 · 제외 '+excluded+'건':''
 $('boxInfo').textContent=boxCount()+'박스'
 $('removeBox').hidden=!items.length
+$('nextBox').textContent=(boxCount()+1)+'번 박스'
+$('reportTop').textContent=exportLabel()
+showCount()
+checkScan()
 }
-function result(){return items.map((a,i)=>(i&&(a.box||1)!==(items[i-1].box||1)?'\t\t\t\t\t\n':'')+[safe(worker.trim()),a.id,safe(a.code),number(a.qty)??'',a.ok?a.actual:'',diff(a)===null?'':gap(a)?Math.abs(diff(a)):'O'].join('\t')).join('\n')}
+function result(){
+ const include=iprTotal()>0,rows=[]
+ items.forEach((a,i)=>{
+  const first=!i||(items[i-1].box||1)!==(a.box||1)
+  if(i&&first)rows.push('\t'.repeat(include?6:5))
+  const row=[safe(worker.trim()),a.id,safe(a.code),number(a.qty)??'',a.ok?a.actual:'',diff(a)===null?'':gap(a)?Math.abs(diff(a)):'O']
+  if(include)row.push(first?safe(a.ipr):'')
+  rows.push(row.join('\t'))
+ })
+ return rows.join('\n')
+}
 function exportPanel(){return `<details class="report"><summary>회사 엑셀 복사 내용 확인</summary>
 <p id="personPreview">${esc(workerNotice())}</p>
-<p>A 작업자 / B Rack bin / C 상품바코드 / D 전산 / E 실물 / F 차이</p>
+<p>A 작업자 / B Rack bin / C 상품바코드 / D 전산 / E 실물 / F 차이${iprTotal()?' / G IPR':''}</p>
 <p>원본 재고는 D열에 들어가요. E열에는 확인한 실물 수량이 들어가요. F열은 일치하면 O, 다르면 차이 수량만 부호 없이 표시해요.</p>
-<p>${boxCount()}박스, 총 ${items.length}건을 붙여넣은 순서대로 복사해요. 박스 사이에만 한 행을 비워요. 회사 장표의 빈 A열 첫 칸에 붙여넣고 G열에 IPR을 직접 적으세요. 바코드의 앞자리 0을 유지하려면 C열을 텍스트로 설정하세요.</p>
-<button class="go" onclick="copy('result')">A~F열 복사</button><textarea aria-label="엑셀 복사 내용" readonly id="result" rows="4">${esc(result())}</textarea></details>`}
+<p>${boxCount()}박스, 총 ${items.length}건을 붙여넣은 순서대로 복사해요. 박스 사이에만 한 행을 비워요. 회사 장표의 빈 A열 첫 칸에 붙여넣으세요. 바코드의 앞자리 0을 유지하려면 C열을 텍스트로 설정하세요.</p>
+<button class="go" onclick="copy('result')">${exportLabel()}</button><textarea aria-label="엑셀 복사 내용" readonly id="result" rows="4">${esc(result())}</textarea></details>`}
 function stats(total,done){
 return `<article class=stats aria-label="작업 현황">${[['전체 렉',total,'대',''],['조사 대상',items.length,'건',''],['처리 Rack bin',done,'건','complete'],['수량 차이',items.filter(gap).length,'건',items.some(gap)?'warn':'']].map(([label,value,unit,cls])=>'<div><span>'+label+'</span><strong class="'+cls+'"><b>'+value+'</b>'+unit+'</strong></div>').join('')}</article>`}
 function emptyState(){return stats(0,0)+`<article class=empty><div>
@@ -276,7 +356,7 @@ return '<div class=rack>'+list.map((i,j)=>{
  return `<div class="cols entry ${gap(a)?'wrong':a.ok?'matched':''}">
  <div class=rid>${j?'':`<strong>${k}</strong><small>${count===list.length?'완료':count+' / '+list.length+' 확인'}</small>`}</div>
  <div class=slot><em class="${a.side==='B'?'back':''}">${a.side==='B'?'뒤 B':'앞 F'}</em><strong>${a.slot}</strong></div>
- <div class=barcode>${exp?'<b class=warn>'+esc(c)+'</b>':c?esc(c.slice(0,-4))+'<mark>'+esc(c.slice(-4))+'</mark>':'미입력'}<small>${a.box||1}번 박스</small></div>
+ <div class=barcode>${exp?'<b class=warn>'+esc(c)+'</b>':c?esc(c.slice(0,-4))+'<mark>'+esc(c.slice(-4))+'</mark>':'미입력'}<button type=button class=boxLink onclick="editIpr(${a.box||1})" title="${a.box||1}번 박스 IPR 수정">${esc(a.ipr||((a.box||1)+'번 박스 · IPR 추가'))}</button></div>
  <b class=qty>${q??'–'}</b>
  <button class=actual id=edit${i} aria-label="${action} · ${details} 실물 입력" onclick="edit(${i})">${action}</button>
  <strong class=diff>${match?'O':gap(a)?Math.abs(diff(a)):'–'}</strong>
@@ -300,6 +380,8 @@ function addBox(text){
 $('paste').value=''
 $('apply').hidden=true
 $('msg').textContent=''
+const ipr=cleanIpr($('scan').value)
+if(!checkScan()){$('scan').focus();$('scan').select();return false}
 let rows=text.split(/\r\n?|\n/).map((s,i)=>Object.assign(s.split('\t'),{num:i+1})),added=parse(rows)
 if(added.error)return rejectBox(added.error+' 박스 전체를 추가하지 않았어요.')
 if(added.hasExponent){
@@ -321,11 +403,12 @@ for(const [box,old] of boxes){
   }
 }
 let n=boxCount()+1
-for(let a of added){a.box=n;a.skipped=added.bad||0}
+for(let a of added){a.box=n;a.ipr=ipr;a.skipped=added.bad||0}
 let bad=(items.bad||0)+(added.bad||0)
 items=items.concat(added);items.bad=bad
 
 added[0].excluded=added.excluded
+$('scan').value=''
 work();toast(n+'번 박스 · 원본 '+added.source+'건 · 추출 '+added.length+'건 · 제외 '+added.excluded+'건');return true}
 
 $('paste').onpaste=e=>{
@@ -344,7 +427,7 @@ page=items.length?Math.min(page,Math.ceil(new Set(items.map(a=>a.r)).size/size)-
 work();toast(n+'번 박스를 삭제했어요')}
 
 $('paste').oninput=()=>{$('apply').hidden=!$('paste').value.trim()}
-$('reset').onclick=()=>{if(confirm('작업자 정보와 전체 박스의 확인 기록을 모두 지울까요?')){items=[];worker='';shiftFields.forEach(id=>$(id).value='');$('phrase').value='';page=0;size=3;$('worker').value=$('paste').value='';$('apply').hidden=true;$('msg').textContent='';work();toast('작업을 초기화했어요')}}
+$('reset').onclick=()=>{if(confirm('작업자 정보와 전체 박스의 확인 기록을 모두 지울까요?')){items=[];worker='';shiftFields.forEach(id=>$(id).value='');$('phrase').value='';page=0;size=3;$('editCode').value=$('scan').value=$('worker').value=$('paste').value='';$('apply').hidden=true;$('msg').textContent='';work();toast('작업을 초기화했어요')}}
 $('actual').onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();finish()}}
 workInit()
 function workInit(){ $('view').innerHTML=emptyState();restore() }
