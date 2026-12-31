@@ -52,7 +52,12 @@ header h1{font-size:19px}header small{font-weight:400;letter-spacing:0}
 aside{display:flex;flex-direction:column;min-height:calc(100vh - 58px);background:#f6f8f9;border-right:1px solid var(--line);padding:25px clamp(16px,1.9vw,30px);gap:14px;position:sticky;top:0;max-height:100vh;overflow:auto}
 #products h2,#output p{color:var(--muted);font-size:13px;font-weight:500}
 .product{margin-top:13px;overflow-wrap:anywhere}
-.product>strong{font-size:21px;letter-spacing:-.6px}
+.product>strong{font-size:19px;letter-spacing:-.4px}
+#addPanel summary{display:flex;align-items:center;justify-content:space-between}
+#addPanel summary span{font-size:12px;font-weight:500;color:var(--muted)}
+#addPanel[open] .unfold,#addPanel:not([open]) .fold{display:none}
+#boxList button{overflow-wrap:anywhere;text-align:left}
+#boxList button span{flex:none}
 .product+.product>strong{font-size:17px}
 .product .barcode{margin:6px 0;color:var(--muted)}
 #audit:not(:empty){padding:16px 0;border-block:1px solid var(--line);font-size:13px;color:var(--muted);line-height:1.8}
@@ -117,7 +122,7 @@ footer{display:flex;justify-content:space-between;color:var(--muted);font-size:1
 <label>3층 PPS 번호<input id=station inputmode=numeric autocomplete=off placeholder="번호" oninput="persist()"></label>
 <label>IPR 개수<input id=ipr inputmode=numeric autocomplete=off placeholder="직접 입력" oninput="persist()"></label></div>
 </details>
-<details id=addPanel open><summary>＋　박스 붙여넣기</summary>
+<details id=addPanel open><summary>데이터 입력<span class=fold>숨기기</span><span class=unfold>열기</span></summary>
 <label id=nextLabel><span id=nextBox>1번 박스</span> IPR · 선택<input id=scan autocomplete=off spellcheck=false placeholder="스캔 또는 직접 입력" oninput="checkScan();persist()"></label>
 <div id=iprError role=alert></div>
 <label for=paste hidden>박스별 재고</label>
@@ -292,8 +297,8 @@ async function shiftCopy(login){
 function persist(){
 try{const fields=shiftFields.map(id=>$(id).value)
 const scan=$('scan').value
-if(!items.length&&!worker&&!scan&&!fields.some(Boolean)){sessionStorage.removeItem(key);return}
-sessionStorage.setItem(key,JSON.stringify({worker,fields,scan,page,size,items,bad:items.bad}));saved=true}
+if(!items.length&&!worker&&!scan&&!fields.some(Boolean)&&$('addPanel').open!==false){sessionStorage.removeItem(key);return}
+sessionStorage.setItem(key,JSON.stringify({worker,fields,scan,page,size,items,bad:items.bad,inputOpen:$('addPanel').open!==false}));saved=true}
 catch{saved=false;try{sessionStorage.removeItem(key)}catch{}}
 }
 function restore(){
@@ -301,7 +306,7 @@ try{let d=JSON.parse(sessionStorage.getItem(key));if(!Array.isArray(d?.items))re
 const fields=d.fields?.slice(-2) // Earlier sessions stored a name before station and IPR.
 shiftFields.forEach((id,i)=>$(id).value=fields?.[i]??"")
 $('scan').value=d.scan||'';items=d.items;items.bad=d.bad;worker=d.worker;size=d.size;page=d.page
-$('setup').open=!items.length;$('addPanel').open=!items.length||!!$('scan').value
+$('setup').open=!items.length;$('addPanel').open=d.inputOpen!==false
 $('worker').value=worker;work();toast('작업을 복원했어요')}catch{$('msg').textContent='이 브라우저에서 임시 저장을 확인할 수 없어요.'}}
 function number(x){let s=String(x??'').trim();return /^(?:\d+|\d{1,3}(?:,\d{3})+)$/.test(s)&&Number.isSafeInteger(+s.replaceAll(',',''))?+s.replaceAll(',',''):null}
 function diff(a){return a.ok&&number(a.qty)!==null?a.actual-number(a.qty):null}
@@ -322,16 +327,17 @@ function safe(x){return String(x??'').replace(/[\t\r\n]/g,' ').replace(/^\s*[=+@
 function workerNotice(){return worker.trim()?'A열 쿠코드　'+worker.trim()+' (전체 '+items.length+'행)':'쿠코드를 입력하면 A열에 표시돼요. 지금은 빈칸이에요.'}
 function setWorker(value){worker=value;persist();if(!items.length)return;$('result').value=result();$('personPreview').textContent=workerNotice()}
 function boxCount(){return items.length?(items[items.length-1].box||1):0}
+function boxName(a){return a.ipr||((a.box||1)+'번 박스')}
 function productList(ids){
  const products=new Map()
  for(const i of ids){
   const a=items[i],box=a.box||1
-  if(!products.has(a.code))products.set(a.code,new Set())
-  products.get(a.code).add(box)
+  if(!products.has(a.code))products.set(a.code,new Map())
+  products.get(a.code).set(box,boxName(a))
  }
  $('products').innerHTML='<h2>조사 상품</h2>'+[...products].map(([value,boxes],i)=>{
   const c=String(value||'')
-  return `<div class=product><strong>${products.size>1?(i+1)+' · ':''}${[...boxes].join(', ')}번 박스</strong><div class=barcode>${esc(c.slice(0,-4))}<mark>${esc(c.slice(-4))}</mark></div></div>`
+  return `<div class=product><strong>${products.size>1?(i+1)+' · ':''}${[...boxes.values()].map(esc).join('<br>')}</strong><div class=barcode>${esc(c.slice(0,-4))}<mark>${esc(c.slice(-4))}</mark></div></div>`
  }).join('')
  return products
 }
@@ -340,8 +346,8 @@ const excluded=items.reduce((n,a)=>n+(a.excluded||0),0)
 $('audit').textContent=items.length?'원본 '+(items.length+excluded+(items.bad||0))+'건 · 추출 '+items.length+'건 · 제외 '+excluded+'건':''
 $('boxInfo').textContent=boxCount()+'개'
 $('products').hidden=$('manage').hidden=!items.length
-$('boxList').innerHTML=items.filter((a,i)=>!i||a.box!==items[i-1].box).map(a=>`<button onclick="editIpr(${a.box||1})">${a.box||1}번 박스 <span>IPR ${a.ipr?'수정':'추가'}</span></button>`).join('')
-if(!items.length){$('addPanel').open=$('setup').open=true;$('manage').open=false}
+$('boxList').innerHTML=items.filter((a,i)=>!i||a.box!==items[i-1].box).map(a=>`<button onclick="editIpr(${a.box||1})">${esc(boxName(a))} <span>${a.ipr?'수정':'IPR 추가'}</span></button>`).join('')
+if(!items.length){$('setup').open=true;$('manage').open=false}
 $('reportHint').textContent=hasIpr()?'박스 첫 행에 IPR 포함':'박스 사이 한 줄 비우기'
 $('removeBox').hidden=!items.length
 $('nextBox').textContent=(boxCount()+1)+'번 박스'
@@ -483,8 +489,8 @@ items=items.concat(added);items.bad=bad
 
 added[0].excluded=added.excluded
 $('scan').value=''
-$('setup').open=$('addPanel').open=$('manage').open=false
-work();toast(n+'번 박스 · 원본 '+added.source+'건 · 추출 '+added.length+'건 · 제외 '+added.excluded+'건');return true}
+$('setup').open=$('manage').open=false
+work();toast(boxName(added[0])+' · 원본 '+added.source+'건 · 추출 '+added.length+'건 · 제외 '+added.excluded+'건');return true}
 
 document.addEventListener?.('paste',e=>{
  if(e.defaultPrevented||e.target.closest?.('input,textarea,dialog,[contenteditable]')||document.querySelector('dialog[open]'))return
@@ -507,8 +513,9 @@ page=items.length?Math.min(page,Math.ceil(new Set(items.map(a=>a.r)).size/size)-
 work();toast(n+'번 박스를 삭제했어요')}
 
 $('paste').oninput=()=>{$('apply').hidden=!$('paste').value.trim()}
-$('reset').onclick=()=>{if(confirm('작업자 정보와 전체 박스의 확인 기록을 모두 지울까요?')){items=[];worker='';shiftFields.forEach(id=>$(id).value='');$('phrase').value='';page=0;size=3;$('editCode').value=$('scan').value=$('worker').value=$('paste').value='';$('apply').hidden=true;$('msg').textContent='';work();toast('작업을 초기화했어요')}}
+$('reset').onclick=()=>{if(confirm('작업자 정보와 전체 박스의 확인 기록을 모두 지울까요?')){items=[];$('addPanel').open=true;worker='';shiftFields.forEach(id=>$(id).value='');$('phrase').value='';page=0;size=3;$('editCode').value=$('scan').value=$('worker').value=$('paste').value='';$('apply').hidden=true;$('msg').textContent='';work();toast('작업을 초기화했어요')}}
 $('actual').onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();finish()}}
 workInit()
+$('addPanel').ontoggle=persist
 function workInit(){ $('view').innerHTML=emptyState();restore() }
 </script></html>
