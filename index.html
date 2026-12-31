@@ -16,7 +16,16 @@ aside{position:sticky;top:16px;display:grid;gap:var(--gap)}article,.report,dialo
 .rack+.rack{border-top:2px solid #c4d0de}.entry+.entry{border-top:1px solid #e8edf4}
 .entry:hover{box-shadow:inset 3px 0 var(--accent);background-color:#f6faff}
 .entry small{display:block;color:var(--muted);font:12px/16px "Malgun Gothic",system-ui}
-.rid strong{font:700 17px var(--mono);letter-spacing:-.5px}
+.entry .pickRack{display:flex;align-items:flex-start;flex-direction:column;width:100%;text-align:left;min-height:40px;padding:0;border:0;background:transparent;gap:1px}
+.pickRack strong{font:700 17px var(--mono);letter-spacing:-.5px;text-decoration:underline;text-underline-offset:3px;text-decoration-color:#a5babf}
+.pickRack small{font-weight:400}
+.rack.selected .entry{box-shadow:inset 4px 0 #0759b6}
+.rack.selected .pickRack strong{color:#074c9e;text-decoration-color:currentColor}
+.rack .slot strong,.rack .qty{border-radius:5px}
+.rack.selected .slot strong,.rack.selected .entry .qty{background:#114fa2;color:white}
+.rack.selected .slot strong{box-shadow:0 0 0 4px #114fa2}
+.rack.selected .qty{box-shadow:0 0 0 1px #114fa2}
+
 .slot{display:flex;align-items:center;gap:9px}.slot strong{font:700 22px var(--mono);overflow-wrap:anywhere}
 em{font-style:normal;font-weight:bold;font-size:13px;border-radius:5px;color:#05614f;background:#daf4ea;padding:4px 7px;flex:none}.back{color:#4a3e94;background:#ece8ff}
 .barcode{font:16px/1.4 var(--mono);overflow-wrap:anywhere}mark{background:#ffec99;color:#352800;border-radius:4px;padding:1px 3px;font-weight:bold;font-size:18px}
@@ -325,14 +334,24 @@ function emptyState(){return stats(0,0)+`<article class=empty><div>
 <circle cx="187" cy="103" r="21" fill="#087866" stroke="white" stroke-width="4"/><path d="M179 103l6 6 11-13" fill="none" stroke="white" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>
 <h2>첫 박스의 재고를 붙여넣으세요</h2><p>렉 ${size}대씩 호출 목록을 만들고, 같은 렉의 앞뒤 칸을 함께 보여줘요.</p></div></article>`}
+let selectedRack=''
+function pickRack(button){
+ selectedRack=selectedRack===button.value?'':button.value
+ for(const b of $('view').querySelectorAll('.pickRack')){
+  const active=b.value===selectedRack
+  b.setAttribute('aria-pressed',String(active))
+  b.closest('.rack').classList.toggle('selected',active)
+ }
+}
 function work(){
 let focusId=document.activeElement?.id
 persist();boxInfo();$('reportTop').disabled=!items.length
 $('saveState').textContent=items.length?(saved?'이 탭에 임시 저장됨':'임시 저장 불가 · 새로고침 전 복사하세요'):''
-if(!items.length){$('view').innerHTML=emptyState();return}
+if(!items.length){selectedRack='';$('view').innerHTML=emptyState();return}
 const pending=items.filter(a=>a.pending&&!a.ok).length
 let groups=new Map();items.forEach((a,i)=>{if(!groups.has(a.r))groups.set(a.r,[]);groups.get(a.r).push(i)})
 let keys=[...groups.keys()],max=Math.ceil(keys.length/size),cur=keys.slice(page*size,page*size+size),ids=cur.flatMap(k=>groups.get(k)),done=checkedCount()
+if(!cur.includes(selectedRack))selectedRack=''
 let batches=Array.from({length:max},(_,i)=>{let ar=keys.slice(i*size,i*size+size).flatMap(k=>groups.get(k)).map(j=>items[j]),n=ar.filter(a=>a.ok).length,g=ar.filter(gap).length
 return (i+1)+'차 '+(n===ar.length?'완료':n+'/'+ar.length)+(g?' · 차이 '+g:'')})
 let missing=items.filter(a=>number(a.qty)===null||!a.code).length
@@ -347,14 +366,14 @@ ${missing?'<p class=notice>원본 수량 또는 바코드가 없는 행 '+missin
 <article class=panel><div class=top><h2 class=wide>로봇 호출</h2><small>${cur.length}대 · ${ids.length}건</small><select id=batch aria-label="차수" onchange="page=+this.value;work()">${batches.map((b,i)=>'<option value="'+i+'" '+(page===i?'selected':'')+'>'+b+'</option>').join('')}</select><select id=batchSize aria-label="호출 대수" onchange="changeBatchSize(this.value)">${[1,2,3,4,5,10].map(x=>'<option value="'+x+'" '+(size===x?'selected':'')+'>'+x+'대씩</option>').join('')}</select></div>
 
 <div class=actions><textarea aria-label="호출할 전체 위치" readonly id=call rows=1 wrap=off>${ids.map(i=>items[i].id).join(',')}</textarea><button class=go onclick="copy('call')"><svg class=icon aria-hidden=true><use href="#dup"/></svg>호출 목록 복사</button></div></article>
-<section><h2 class=wide>재고 확인　${page+1} / ${max}차</h2><small class=tip>O를 누르면 실물에 전산 수량이 입력돼요.</small><button id=prev ${page?'':'disabled'} onclick="page--;work()">‹ 이전</button><button id=next ${page+1<max?'':'disabled'} onclick="page++;work()">다음 ›</button></section><div class=sheet><div class="cols labels"><span>렉 번호</span><span>방향 · 칸</span><span>상품바코드</span><span>전산</span><span>실물</span><span>차이</span><span>확인</span></div>`+
+<section><h2 class=wide>재고 확인　${page+1} / ${max}차</h2><small class=tip>렉 번호를 누르면 칸과 전산 수량이 강조돼요.</small><button id=prev ${page?'':'disabled'} onclick="page--;work()">‹ 이전</button><button id=next ${page+1<max?'':'disabled'} onclick="page++;work()">다음 ›</button></section><div class=sheet><div class="cols labels"><span>렉 번호</span><span>방향 · 칸</span><span>상품바코드</span><span>전산</span><span>실물</span><span>차이</span><span>확인</span></div>`+
 cur.map(k=>{let list=groups.get(k),count=list.filter(i=>items[i].ok).length
-return '<div class=rack>'+list.map((i,j)=>{
+return '<div class="rack'+(selectedRack===k?' selected':'')+'">'+list.map((i,j)=>{
  const a=items[i],c=String(a.code||''),q=number(a.qty),exp=scientific(c)||unit(c),match=a.ok&&!gap(a)&&q!==null
  const action=a.ok?a.actual:a.pending?'실물 확인':'입력'
  const details=a.id+' '+(a.box||1)+'번 박스'
  return `<div class="cols entry ${gap(a)?'wrong':a.ok?'matched':''}">
- <div class=rid>${j?'':`<strong>${k}</strong><small>${count===list.length?'완료':count+' / '+list.length+' 확인'}</small>`}</div>
+ <div class=rid>${j?'':`<button type=button class=pickRack value="${k}" aria-pressed="${selectedRack===k}" title="칸과 전산 수량 강조 / 해제" onclick="pickRack(this)"><strong>${k}</strong><small>${count===list.length?'완료':count+' / '+list.length+' 확인'}</small></button>`}</div>
  <div class=slot><em class="${a.side==='B'?'back':''}">${a.side==='B'?'뒤 B':'앞 F'}</em><strong>${a.slot}</strong></div>
  <div class=barcode>${exp?'<b class=warn>'+esc(c)+'</b>':c?esc(c.slice(0,-4))+'<mark>'+esc(c.slice(-4))+'</mark>':'미입력'}<button type=button class=boxLink onclick="editIpr(${a.box||1})" title="${a.box||1}번 박스 IPR 수정">${esc(a.ipr||((a.box||1)+'번 박스 · IPR 추가'))}</button></div>
  <b class=qty>${q??'–'}</b>
