@@ -27,7 +27,7 @@ em{font-style:normal;font-weight:bold;font-size:13px;border-radius:5px;color:#05
 .report{padding:6px 16px}.report summary{line-height:38px;color:var(--accent)}.report p,.report textarea{margin:8px 0}.report textarea{font:13px var(--mono);white-space:pre;resize:vertical}
 dialog{width:min(390px,92vw);color:inherit;padding:24px}dialog::backdrop{background:#102f3c70}dialog p{margin:8px 0 16px;overflow-wrap:anywhere}#actual{font-size:20px;height:48px}#delta{font-weight:700;font-size:15px}#undo{margin-top:12px;width:100%}#note{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);padding:12px 20px;background:var(--ink);color:white;border-radius:10px;box-shadow:0 6px 25px #00212725;max-width:94%}
 header{min-height:64px;gap:10px;flex-wrap:wrap}.shift,#reportTop:not(:disabled){color:var(--accent);border-color:#a0bdbb}
-.fields{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0 18px}.fields label,section label{font-size:13px;margin:0;min-width:0}.fields input{margin-top:4px;height:36px}#paste{min-height:80px;padding:10px}#msg:not(:empty){margin-top:10px}
+.fields{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0 18px}.fields label:first-child{grid-column:1/-1}.fields label,section label{font-size:13px;margin:0;min-width:0}.fields input{margin-top:4px;height:36px}#paste{min-height:80px;padding:10px}#msg:not(:empty){margin-top:10px}
 #view{gap:10px}.stats{padding:10px 0}.stats>div{display:flex;align-items:center;justify-content:center;gap:8px;padding:0 3px}.stats b{font-size:19px}.stats strong{line-height:1.4}
 #manual textarea{margin-block:12px}
 @media(max-width:1180px){.panel{display:grid;gap:7px}.tip{display:none}main{padding-inline:12px}.cols{gap:5px;padding-inline:9px}.rid strong,.barcode{font-size:15px}}
@@ -45,7 +45,6 @@ header{min-height:64px;gap:10px;flex-wrap:wrap}.shift,#reportTop:not(:disabled){
 <div class=layout><aside><article id=prep><h2><svg class=icon aria-hidden=true><use href="#clip"/></svg>작업 준비</h2>
 <div class=fields>
 <label>작업자 ID<input id=worker autocomplete=off spellcheck=false placeholder="사번" oninput="setWorker(this.value)"></label>
-<label>이름<input id=who autocomplete=off placeholder="로그인용" oninput="persist()"></label>
 <label>3층 PPS 번호<input id=station inputmode=numeric autocomplete=off placeholder="번호" oninput="persist()"></label>
 <label>처리 IPR 개수<input id=ipr inputmode=numeric autocomplete=off placeholder="개수" oninput="persist()"></label></div>
 <section><label class=wide for=paste>박스별 재고</label><span id=boxInfo aria-live=polite>0박스 / 0건</span></section>
@@ -107,15 +106,15 @@ el.focus();el.select();try{if(!document.execCommand('copy'))throw Error()}catch{
 toast(id==='result'?boxCount()+'박스 · A~F열 복사 완료':(page+1)+'차 호출 목록 복사 완료')}
 const key='agv.boxes.3'
 let worker='',editing=-1,saved=false
-const shiftFields=['who','station','ipr']
+const shiftFields=['station','ipr']
 function checkedCount(){return items.filter(a=>a.ok).length}
 function shiftMessage(login,now=new Date()){
  const time=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Seoul',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(now).replace(/^0/,'')
- return login?worker.trim()+' ('+time+') 로그인했습니다 /'+$('who').value.trim():
+ return login?worker.trim()+' ('+time+') 로그인했습니다':
  '3층 '+$('station').value.trim()+'번 pps 로그아웃\n'+worker.trim()+'\n처리 RACK BIN 개수: '+checkedCount()+'개\n처리 IPR 개수: '+number($('ipr').value)+'개'
 }
 async function shiftCopy(login){
- for(const [id,label] of (login?[['worker','사번'],['who','이름']]:[['worker','사번'],['station','PPS 번호'],['ipr','IPR 개수']])){
+ for(const [id,label] of (login?[['worker','사번']]:[['worker','사번'],['station','PPS 번호'],['ipr','IPR 개수']])){
   const value=$(id).value.trim()
   if(!value||(id==='station'&&!/^[0-9]+$/.test(value))||(id==='station'&&!(number(value)>0))||(id==='ipr'&&number(value)===null)){
     $(id).focus();return toast(label+' 입력을 확인하세요.')
@@ -133,7 +132,9 @@ sessionStorage.setItem(key,JSON.stringify({worker,fields,page,size,items,bad:ite
 catch{saved=false;try{sessionStorage.removeItem(key)}catch{}}
 }
 function restore(){
-try{let d=JSON.parse(sessionStorage.getItem(key));if(!Array.isArray(d?.items))return;shiftFields.forEach((id,i)=>$(id).value=d.fields?.[i]??"")
+try{let d=JSON.parse(sessionStorage.getItem(key));if(!Array.isArray(d?.items))return
+const fields=d.fields?.slice(-2) // Earlier sessions stored a name before station and IPR.
+shiftFields.forEach((id,i)=>$(id).value=fields?.[i]??"")
 items=d.items;items.bad=d.bad;worker=d.worker;size=d.size;page=d.page
 $('worker').value=worker;work();toast('작업을 복원했어요')}catch{$('msg').textContent='이 브라우저에서 임시 저장을 확인할 수 없어요.'}}
 function number(x){let s=String(x??'').trim();return /^(?:\d+|\d{1,3}(?:,\d{3})+)$/.test(s)&&Number.isSafeInteger(+s.replaceAll(',',''))?+s.replaceAll(',',''):null}
