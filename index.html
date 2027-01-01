@@ -163,8 +163,8 @@ progress::-moz-progress-bar{background:var(--accent)}
 #call:focus{overflow-x:auto;scrollbar-width:thin;box-shadow:0 0 0 2px #b0c9bc}
 .actions .go{font-size:14px;min-height:37px;padding-inline:15px}
 .sheet{background:white;border-bottom:1px solid #c9d5ce}
-.cols{display:grid;grid-template-columns:1.3fr 1.5fr 1fr 1fr .8fr .82fr;align-items:center;text-align:center;column-gap:12px;padding:0 16px}
-.multi .cols{grid-template-columns:1.15fr 1.24fr 1.08fr 1fr 1fr .7fr .82fr}
+.cols{display:grid;grid-template-columns:1.15fr 1.24fr 1.16fr 1fr 1fr .7fr .82fr;align-items:center;text-align:center;column-gap:12px;padding:0 16px}
+
 .cols>:nth-child(-n+2){text-align:left}
 .labels{font-size:13px;font-weight:600;color:#495f56;min-height:37px;position:sticky;top:0;z-index:1;background:#eff3f0;border-block:1px solid #dce4df}
 .rack+.rack{border-top:1px solid #c9d5d0}
@@ -175,11 +175,21 @@ progress::-moz-progress-bar{background:var(--accent)}
 .pickRack strong{white-space:normal;font:600 17px/1.3 var(--mono);letter-spacing:-.025em;overflow-wrap:anywhere}
 .pickRack:hover:not(:disabled){background:transparent;text-decoration:underline;text-underline-offset:4px}
 .slot{gap:10px}
-.slot strong{font:700 19px/1.3 var(--mono);min-width:2.1em;letter-spacing:0;overflow-wrap:anywhere;text-align:center}
+.slot strong{font:700 19px/32px var(--mono);min-width:50px;letter-spacing:0;overflow-wrap:anywhere;text-align:center}
 .slot em{font-style:normal;font-weight:600;font-size:13px;line-height:24px;min-width:43px;background:#f1f4f1;color:#465b52;border-radius:4px;text-align:center}
 .slot .back{background:#e3e8e6;color:#34423d}
 .key{display:flex;gap:8px;justify-content:center;align-items:center;font:15px var(--mono);color:#364e43}
-.qty{font-size:20px;letter-spacing:0;line-height:1.35}
+.key{flex-wrap:wrap;row-gap:1px}
+.key small{font:12px system-ui,sans-serif}
+.suffix{width:62px;line-height:32px;border-radius:5px;white-space:nowrap}
+.sheet:not(.multi) .rack:not(.selected) .key,
+.sheet:not(.multi):not(:has(.selected)) .barcodeHead{visibility:hidden}
+.selected .suffix{background:#daeaff;color:#124581;font-size:21px;font-weight:700;letter-spacing:.025em}
+.selected .slot em{background:#fff;color:#184e42}
+.selected .slot .back{background:#36534c;color:white}
+.rack.selected .slot strong{font-size:21px}
+.rack.selected .qty{font-size:22px;font-weight:750}
+.qty{font-size:20px;letter-spacing:0;line-height:32px}
 .qty,.diff,.slot strong,.key{overflow-wrap:anywhere}
 .entry .actual{width:100%;max-width:93px;justify-self:end;min-height:34px;height:34px;font-size:19px;letter-spacing:0;font-weight:600;text-align:right;line-height:1.25;padding:0 9px;cursor:text}
 .actual::placeholder{font:400 13px/1.3 Pretendard,"Malgun Gothic",system-ui,sans-serif;letter-spacing:-.01em;vertical-align:middle}
@@ -190,12 +200,12 @@ progress::-moz-progress-bar{background:var(--accent)}
 .ok.go{color:var(--accent);background:var(--mint);border-color:transparent}
 .ok.go:hover:not(:disabled){background:#d7ece1;color:var(--deep)}
 .ok .icon{stroke-width:2.4}
-.rack.selected{background:#edf7f1;box-shadow:inset 3px 0 var(--accent)}
+.rack.selected{background:#e4f5ee;box-shadow:inset 3px 0 var(--accent)}
 .rack.selected .entry:not(.wrong){background:transparent}
 .rack.selected .entry+.entry{border-color:#dbe9df}
-.rack.selected .pickRack,.rack.selected .qty,.rack.selected .slot strong{color:#07513d}
-.rack.selected .slot strong,.rack.selected .qty{background:#d0eadd;border-radius:4px}
-.rack.selected .qty{justify-self:end;min-width:min(74px,100%);max-width:100%;padding-inline:4px}
+.rack.selected .pickRack,.rack.selected .qty,.rack.selected .slot strong{color:#034e39}
+.rack.selected .slot strong,.rack.selected .qty{background:#bfe9d7;border-radius:4px}
+.qty{justify-self:end;min-width:min(74px,100%);max-width:100%;padding-left:4px}
 .entry.wrong{background:var(--orange)}
 .selected .wrong{box-shadow:inset 3px 0 var(--accent)}
 .wrong .ok{visibility:hidden}
@@ -205,7 +215,6 @@ progress::-moz-progress-bar{background:var(--accent)}
 .entry .actual{padding-right:9px}
 .diff{justify-self:end;min-width:min(64px,100%);max-width:100%}
 .matched :is(.qty,.actual){color:#62736d;font-weight:500}
-.rack.selected .entry .qty{padding-right:10px}
 .entry:focus-within:not(.wrong){background:#f2f8f5}
 .actual:focus{background:white}
 .ok.go{background:transparent}
@@ -264,7 +273,10 @@ dialog section{margin-top:18px}
  .slot{gap:4px}
  .slot strong{font-size:19px}
  .pickRack strong{font-size:16px}
- .key{font-size:14px;gap:5px}
+ .key{font-size:14px;gap:2px 4px}
+ .suffix{width:54px}
+ .selected .suffix,.rack.selected .slot strong{font-size:19px}
+ .rack.selected .qty{font-size:20px}
  .panel{gap:8px;padding-inline:9px}
  .panel h2{margin:0}
  .panel h2 .icon{display:none}
@@ -283,8 +295,7 @@ dialog section{margin-top:18px}
  .panel{display:grid}
  .panel .top{flex-wrap:wrap}
  .sheet{overflow:auto}
- .cols{min-width:575px}
- .multi .cols{min-width:635px}
+ .cols{min-width:635px}
  .stats{gap:8px}
  #start{padding-inline:25px}
  .bar{gap:3px}
@@ -774,20 +785,20 @@ ${missing?'<p class=notice>원본 수량 또는 바코드가 없는 행 '+missin
 <article class=panel><div class=top><h2><svg class="icon" aria-hidden="true"><use href="#rack"/></svg> 로봇 호출</h2><select id=batch aria-label="차수" onchange="page=+this.value;work()">${batches.map((b,i)=>'<option value="'+i+'" '+(page===i?'selected':'')+'>'+b+'</option>').join('')}</select><select id=batchSize aria-label="호출 대수" onchange="changeBatchSize(this.value)">${[1,2,3,4,5,10].map(x=>'<option value="'+x+'" '+(size===x?'selected':'')+'>'+x+'대씩</option>').join('')}</select></div>
 
 <div class=actions><textarea aria-label="호출할 전체 위치" readonly id=call rows=1 wrap=off>${ids.map(i=>items[i].id).join(',')}</textarea><button class=go onclick="copy('call')"><svg class=icon aria-hidden=true><use href="#dup"/></svg>호출 목록 복사</button></div></article>
-<div class="sheet${multi?' multi':''}"><div class="cols labels"><span>렉 번호</span><span>방향 · 칸</span>${multi?'<span>상품</span>':''}<span>전산</span><span>실물</span><span>차이</span><span>일치</span></div>`+
+<div class="sheet${multi?' multi':''}"><div class="cols labels"><span>렉 번호</span><span>방향 · 칸</span><span class=barcodeHead>바코드</span><span>전산</span><span>실물</span><span>차이</span><span>일치</span></div>`+
 cur.map(k=>{let list=groups.get(k),count=list.filter(i=>items[i].ok).length
 return '<div class="rack'+(selectedRack===k?' selected':'')+'" style="--rows:'+list.length+'">'+list.map((i,j)=>{
  const a=items[i],c=String(a.code||''),q=number(a.qty),match=a.ok&&!gap(a)&&q!==null
  const details=a.id+' 상품 '+labels.get(productKey(a))+(a.query?' 조회':'')
  return `<div class="cols entry ${gap(a)?'wrong':a.ok?'matched':''}">
- <div class=rid>${j?'':`<button type=button class=pickRack value="${k}" aria-pressed="${selectedRack===k}" title="칸과 전산 수량 강조 / 해제" onclick="pickRack(this)"><strong>${k}</strong>${count===list.length?'<span class=done>✓</span>':''}</button>`}</div>
+ <div class=rid>${j?'':`<button type=button class=pickRack value="${k}" aria-pressed="${selectedRack===k}" title="위치·바코드·전산 수량 강조 / 해제" onclick="pickRack(this)"><strong>${k}</strong>${count===list.length?'<span class=done>✓</span>':''}</button>`}</div>
  <div class=slot><em class="${a.side==='B'?'back':''}">${a.side==='B'?'뒤 B':'앞 F'}</em><strong>${a.slot}</strong></div>
- ${multi?`<span class=key><span class=index${a.query?' title="조회 전용"':''}>${esc(labels.get(productKey(a)))}</span>${esc(c.slice(-4))}${a.query?'<small title="기록 제외">조회</small>':''}</span>`:''}
+ <span class=key>${multi?`<span class=index${a.query?' title="조회 전용"':''}>${esc(labels.get(productKey(a)))}</span>`:''}<span class=suffix title="바코드 끝 4자리">${esc(c.slice(-4))||'–'}</span>${multi&&a.query?'<small title="기록 제외">조회</small>':''}</span>
  <b class=qty>${q??'–'}</b>
  <input class="actual ${a.ok?'':'blank'}" id=edit${i} type=text inputmode=numeric autocomplete=off value="${a.ok?a.actual:''}" placeholder="${a.pending?'확인':'입력'}" aria-label="${details} 실물 수량" title="Enter로 저장 · Esc로 취소 · 비우면 확인 해제" onfocus="this.select()" onkeydown="cellKey(event,${i})" onblur="saveCell(this,${i},true)">
  <strong class=diff>${match?'O':gap(a)?Math.abs(diff(a)):''}</strong>
  <button id=ok${i} class="ok ${match?'go':''}" aria-label="${details} 수량 일치" title="전산과 일치 / 확인 취소" aria-pressed="${match}" ${q===null||gap(a)?'disabled':''} onclick="toggle(${i})">${match?'<svg class="icon" aria-hidden="true"><use href="#check"/></svg>':'일치'}</button>
- </div>`}).join('')+'</div>'}).join('')+'</div><footer>렉 번호를 누르면 칸과 전산 수량이 강조돼요.</footer>'
+ </div>`}).join('')+'</div>'}).join('')+'</div><footer>렉 번호를 누르면 위치와 바코드 끝 4자리, 전산 수량이 강조돼요.</footer>'
 if(focusId&&/^(?:ok[0-9]+|edit[0-9]+|batch|batchSize|next|prev)$/.test(focusId)){
 let el=$(focusId);if(el?.disabled)el=$(focusId==='next'?'prev':'next');el?.focus({preventScroll:true})}}
 // Compare whole boxes as multisets without rearranging the export or using check results.
