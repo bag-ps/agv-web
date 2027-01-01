@@ -789,11 +789,14 @@ ${missing?'<p class=notice>원본 수량 또는 바코드가 없는 행 '+missin
 cur.map(k=>{let list=groups.get(k),count=list.filter(i=>items[i].ok).length
 return '<div class="rack'+(selectedRack===k?' selected':'')+'" style="--rows:'+list.length+'">'+list.map((i,j)=>{
  const a=items[i],c=String(a.code||''),q=number(a.qty),match=a.ok&&!gap(a)&&q!==null
+ const prev=j?items[list[j-1]]:null
+ const repeat=prev&&c!==''&&c===String(prev.code)
+ const showLabel=multi&&(!repeat||prev.box!==a.box||prev.query!==a.query)
  const details=a.id+' 상품 '+labels.get(productKey(a))+(a.query?' 조회':'')
  return `<div class="cols entry ${gap(a)?'wrong':a.ok?'matched':''}">
  <div class=rid>${j?'':`<button type=button class=pickRack value="${k}" aria-pressed="${selectedRack===k}" title="위치·바코드·전산 수량 강조 / 해제" onclick="pickRack(this)"><strong>${k}</strong>${count===list.length?'<span class=done>✓</span>':''}</button>`}</div>
  <div class=slot><em class="${a.side==='B'?'back':''}">${a.side==='B'?'뒤 B':'앞 F'}</em><strong>${a.slot}</strong></div>
- <span class=key>${multi?`<span class=index${a.query?' title="조회 전용"':''}>${esc(labels.get(productKey(a)))}</span>`:''}<span class=suffix title="바코드 끝 4자리">${esc(c.slice(-4))||'–'}</span>${multi&&a.query?'<small title="기록 제외">조회</small>':''}</span>
+ <span class=key>${showLabel?`<span class=index${a.query?' title="조회 전용"':''}>${esc(labels.get(productKey(a)))}</span>`:''}${repeat?'':`<span class=suffix title="바코드 끝 4자리">${esc(c.slice(-4))||'–'}</span>`}${showLabel&&a.query?'<small title="기록 제외">조회</small>':''}</span>
  <b class=qty>${q??'–'}</b>
  <input class="actual ${a.ok?'':'blank'}" id=edit${i} type=text inputmode=numeric autocomplete=off value="${a.ok?a.actual:''}" placeholder="${a.pending?'확인':'입력'}" aria-label="${details} 실물 수량" title="Enter로 저장 · Esc로 취소 · 비우면 확인 해제" onfocus="this.select()" onkeydown="cellKey(event,${i})" onblur="saveCell(this,${i},true)">
  <strong class=diff>${match?'O':gap(a)?Math.abs(diff(a)):''}</strong>
