@@ -792,7 +792,7 @@ $('boxList').innerHTML=items.filter((a,i)=>!i||a.box!==items[i-1].box).map(a=>`<
 if(!items.length){$('setup').open=true;$('manage').open=false}
 $('ipr').placeholder=hasIpr()?'입력':'0'
 const lookupRows=lookupCount()
-const hint=[hasIpr()?'상품 첫 행에 IPR 포함':'',lookupRows?'조회 '+lookupRows+'건 제외':''].filter(Boolean).join(' · ')
+const hint=lookupRows?'조회 '+lookupRows+'건 제외':''
 $('reportHint').textContent=hint
 $('reportHint').hidden=!hint
 $('removeBox').hidden=!items.length
