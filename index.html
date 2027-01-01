@@ -557,11 +557,14 @@ $('editCode').onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault
 function checkedCount(){return items.filter(a=>a.ok).length}
 function shiftMessage(login,now=new Date()){
  const time=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Seoul',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(now).replace(/^0/,'')
- return login?worker.trim()+' ('+time+') 로그인했습니다':
- '3층 '+$('station').value.trim()+'번 pps 로그아웃\n'+worker.trim()+'\n처리 RACK BIN 개수: '+recordedCheckedCount()+'개\n처리 IPR 개수: '+(number($('ipr').value)??0)+'개'
+ const locationPrefix='3층 '+$('station').value.trim()+'번 pps '
+ return login?locationPrefix+worker.trim()+' ('+time+') 로그인했습니다':
+ locationPrefix+'로그아웃\n'+worker.trim()+'\n처리 RACK BIN 개수: '+recordedCheckedCount()+'개\n처리 IPR 개수: '+(number($('ipr').value)??0)+'개'
 }
 async function shiftCopy(login){
- for(const [id,label] of (login?[['worker','쿠코드']]:[['worker','쿠코드'],['station','PPS 번호'],['ipr','IPR 개수']])){
+ const fields=[['worker','쿠코드'],['station','PPS 번호']]
+ if(!login)fields.push(['ipr','IPR 개수'])
+ for(const [id,label] of fields){
   const value=$(id).value.trim()
   if(id==='ipr'&&!value&&!hasIpr())continue
   if(!value||(id==='station'&&!/^[0-9]+$/.test(value))||(id==='station'&&!(number(value)>0))||(id==='ipr'&&number(value)===null)){
