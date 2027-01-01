@@ -79,8 +79,8 @@ label{display:block;font-weight:600;font-size:13px;color:#364b45}
 #editQtyLabel{margin-top:14px}
 button.copyId{display:inline-block;border:0;background:none;padding:0;min-height:0;font:inherit;color:inherit;letter-spacing:inherit;white-space:normal;text-align:left;overflow-wrap:anywhere;max-width:100%;border-radius:3px}
 button.copyId:hover:not(:disabled){color:var(--accent);background:var(--mint);text-decoration:underline;text-underline-offset:3px}
-.product .boxAmount{margin-top:4px;font-size:13px;color:var(--muted)}
-.boxAmount b{color:var(--accent);font-size:15px;margin-left:6px}
+.product .boxAmount{display:flex;align-items:baseline;justify-content:space-between;gap:8px;font-size:13px;color:var(--muted)}
+.boxAmount b{color:var(--accent);font-size:15px;font-variant-numeric:tabular-nums}
 #queued .amount{text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
 #queued .amount small{margin-left:3px;font-weight:400}
 
@@ -99,10 +99,12 @@ button.copyId:hover:not(:disabled){color:var(--accent);background:var(--mint);te
 #removeBox:hover{text-decoration:underline}
 #products{padding-top:21px}
 #products h2,.panel h2,#keys h3{font-weight:700;font-size:15px;display:flex;align-items:center;gap:8px;letter-spacing:-.03em}
-.product{margin-top:12px;overflow-wrap:anywhere}
+.product{display:grid;gap:8px;margin-top:16px;overflow-wrap:anywhere}
+.product+.product{border-top:1px solid var(--line);padding-top:14px;margin-top:14px}
+#products{padding-bottom:5px}
 .productTitle{line-height:1.35;font-size:16px;gap:7px}
 .index{background:#e2ebe6;font:600 13px/21px var(--mono);text-align:center;color:#294e43;border-radius:4px;min-width:21px;flex:none}
-.barcode{font:15px/1.35 var(--mono);color:var(--muted);margin-top:4px}
+.barcode{font:15px/1.4 var(--mono);color:var(--muted);letter-spacing:0}
 mark{background:#d8ede2;font-weight:700;color:#164a36;padding:1px 3px;font-size:17px;border-radius:3px}
 #audit{font-size:12px;color:var(--muted);border-bottom:1px solid var(--line);padding:13px 0 15px}
 #keys{margin-top:auto;padding:18px 0 22px}
@@ -291,7 +293,6 @@ dialog section{margin-top:18px}
  #start{padding-top:25px}
  #start h2{margin-bottom:19px}
  #products{padding-top:15px}
- .product{margin-top:9px}
  aside details{padding-block:7px}
  aside details[open]{padding-bottom:14px}
  #audit{padding:10px 0 12px}
@@ -755,9 +756,9 @@ function productLabels(){
  for(const [box,codes] of groups){let i=0;for(const code of codes){i++;labels.set(JSON.stringify([box,code]),String(box)+(codes.size>1?'-'+i:''))}}
  return labels
 }
-function copyButton(value,kind){
+function copyButton(value,kind,highlightEnd=false){
  if(!value)return '—'
- const label=kind==='IPR'?esc(value):esc(value.slice(0,-4))+'<mark>'+esc(value.slice(-4))+'</mark>'
+ const label=!highlightEnd?esc(value):esc(value.slice(0,-4))+'<mark>'+esc(value.slice(-4))+'</mark>'
  return `<button type="button" class="copyId" data-kind="${kind}" title="${kind} 복사">${label}</button>`
 }
 document.addEventListener('click',async e=>{
@@ -852,7 +853,7 @@ function renderQueue(){
   const c=String(a.code||'')
   const ipr=a.query?'조회만':copyButton(a.ipr,'IPR')
   const qty=a.boxQty==null?'—':esc(a.boxQty)+'<small>개</small>'
-  rows.push(`<tr><td><span class="index">${esc(labels.get(id))}</span></td><td>${ipr}</td><td class="code">${copyButton(c,'상품 바코드')}</td><td class="amount">${qty}</td></tr>`)
+  rows.push(`<tr><td><span class="index">${esc(labels.get(id))}</span></td><td>${ipr}</td><td class="code">${copyButton(c,'상품 바코드',true)}</td><td class="amount">${qty}</td></tr>`)
  }
  $('queueRows').innerHTML=rows.join('')||'<tr><td colspan="4" class="empty">아직 추가한 상품이 없어요.</td></tr>'
  $('queueCount').textContent=rows.length+'개'
