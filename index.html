@@ -227,6 +227,11 @@ dialog::backdrop{background:#142f274f}
 dialog h2{font-size:19px}
 dialog p{margin:8px 0 16px;overflow-wrap:anywhere}
 dialog section{margin-top:18px}
+#confirmAction p{font-size:14px;line-height:1.6}
+#confirmAction section{justify-content:flex-end;margin-top:24px}
+#confirmAction button{min-width:76px;padding-inline:16px}
+#confirmYes{background:#a33429;border-color:#a33429;color:white}
+#confirmYes:hover{background:#85291f;border-color:#85291f}
 #iprForm input{font:17px var(--mono);margin-top:6px}
 #manual textarea{margin-block:12px}
 #note{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:var(--deep);color:white;border-radius:7px;padding:10px 17px;text-align:center;width:max-content;max-width:92vw;font-size:14px;box-shadow:0 4px 16px #16342719;z-index:3;pointer-events:none}
@@ -425,6 +430,14 @@ dialog section{margin-top:18px}
 </div>
 <div id="view" hidden></div>
 </div></main>
+<dialog id="confirmAction" aria-labelledby="confirmTitle" aria-describedby="confirmText">
+ <h2 id="confirmTitle"></h2>
+ <p id="confirmText"></p>
+ <section>
+  <button id="confirmCancel" autofocus>취소</button>
+  <button id="confirmYes"></button>
+ </section>
+</dialog>
 <dialog id=iprForm aria-labelledby=editTitle>
 <h2 id=editTitle></h2><p>이 상품의 추가 묶음 전체에 적용돼요. 비우고 저장하면 IPR을 지워요.</p>
 <label for=editCode>IPR 번호</label><input id=editCode autocomplete=off spellcheck=false oninput="$('editError').textContent=''">
@@ -447,6 +460,7 @@ function changeBatchSize(value){
  page=Math.floor(first/size)
  work()
 }
+const columnHelp='Rack bin, SKU 바코드, 재고 수량 열을 포함해 다시 복사하세요.'
 function parse(rows){
  const all=[]
  let schema=null
@@ -480,7 +494,7 @@ function parse(rows){
     columns={bin:8,code:3,qty:10,width:17,wms:true}
    }else if([6,7].includes(row.length)&&rack.test(row[1].toUpperCase())){
     columns={bin:1,code:2,qty:3}
-   }else return fail('열 구성을 확인하세요. 전체 행이나 열 제목을 포함해 다시 복사하세요.')
+   }else return fail('열 구성을 확인하세요. '+columnHelp)
   }
   let {bin:i,code,qty:q,real,mark,person,width,wms}=columns
   // Only blank SKU ID and brand cells before Rack bin may collapse in WMS.
@@ -834,7 +848,7 @@ if(added.hasExponent){
 }
 if(added.source!==added.length+added.excluded)return rejectBox('원본과 추출 건수가 맞지 않아요. 다시 복사하세요.')
 if(!added.length&&added.excluded)return rejectBox('A로 시작하는 Rack bin이 없어 추가하지 않았어요. '+added.excluded+'건 제외')
-if(!added.length) return rejectBox('상품을 추가하지 못했어요. Rack bin 열을 포함해 다시 붙여넣으세요.')
+if(!added.length) return rejectBox('상품을 추가하지 못했어요. '+columnHelp)
 if(ipr&&new Set(added.map(a=>a.code)).size>1)return rejectBox('IPR 하나에는 상품바코드 한 종류만 등록할 수 있어요. 상품별로 나누어 다시 붙여넣으세요.')
 const boxes=new Map()
 for(const a of items){
@@ -872,16 +886,33 @@ e.preventDefault()
 addBox(text)
 }
 $('apply').onclick=()=>addBox($('paste').value)
+function askBefore(title,description,action,run){
+ const dialog=$('confirmAction')
+ $('confirmTitle').textContent=title
+ $('confirmText').textContent=description
+ $('confirmYes').textContent=action
+ $('confirmYes').onclick=()=>{
+  dialog.close()
+  run()
+ }
+ dialog.showModal()
+}
+$('confirmCancel').onclick=()=>$('confirmAction').close()
 $('removeBox').onclick=()=>{
 let n=boxCount()
-if(n<1||!confirm('상품 '+n+' 및 해당 확인 기록을 삭제할까요?'))return
+if(n<1)return
+askBefore('상품 '+n+' 삭제','상품 '+n+'의 재고 정보와 확인 기록이 삭제돼요.','상품 삭제',()=>{
 let bad=(items.bad||0)-(items[items.length-1].skipped||0)
 items=items.filter(a=>a.box!==n);items.bad=bad;
 page=items.length?Math.min(page,Math.ceil(new Set(items.map(a=>a.r)).size/size)-1):0
-work();toast('상품 '+n+'을 삭제했어요')}
+work();toast('상품 '+n+'을 삭제했어요')
+})
+}
 
 $('paste').oninput=()=>{$('apply').hidden=!$('paste').value.trim()}
-$('reset').onclick=()=>{if(confirm('작업자 정보와 전체 상품의 확인 기록을 모두 지울까요?')){items=[];$('addPanel').open=true;worker='';shiftFields.forEach(id=>$(id).value='');$('phrase').value='';page=0;size=3;$('editCode').value=$('scan').value=$('worker').value=$('paste').value='';$('apply').hidden=true;$('lookupOnly').checked=false;syncLookup();$('msg').textContent='';work();toast('작업을 초기화했어요')}}
+$('reset').onclick=()=>askBefore('작업을 초기화할까요?','작업자 정보와 모든 상품의 재고 정보, 확인 기록이 삭제돼요.','초기화',()=>{
+items=[];$('addPanel').open=true;worker='';shiftFields.forEach(id=>$(id).value='');$('phrase').value='';page=0;size=3;$('editCode').value=$('scan').value=$('worker').value=$('paste').value='';$('apply').hidden=true;$('lookupOnly').checked=false;syncLookup();$('msg').textContent='';work();toast('작업을 초기화했어요')
+})
 restore()
 $('addPanel').ontoggle=persist
 </script></html>
