@@ -525,7 +525,7 @@ function editIpr(box){
 }
 function saveIpr(){
  const code=cleanIpr($('editCode').value)
- const message=iprProblem(code,editingBox)
+ const message=iprProblem(code,editingBox)||(code&&new Set(items.filter(a=>(a.box||1)===editingBox).map(a=>a.code)).size>1?'IPR 하나에는 바코드 한 종류만 등록할 수 있어요.':'')
  if(message){$('editError').textContent=message;$('editCode').select();return}
  for(const a of items)if((a.box||1)===editingBox)a.ipr=code
  $('iprForm').close()
@@ -726,8 +726,11 @@ return (i+1)+'차 '+(n===ar.length?'완료':n+'/'+ar.length)+(g?' · 차이 '+g:
 let missing=items.filter(a=>number(a.qty)===null||!a.code).length
 let sci=items.filter(a=>scientific(a.code)).length
 const labels=productLabels(),products=productList(ids,labels),multi=products.size>1
+const iprProducts=new Map();for(const a of items){if(a.ipr){if(!iprProducts.has(a.ipr))iprProducts.set(a.ipr,new Set());iprProducts.get(a.ipr).add(a.code)}}
+const mixedIpr=[...iprProducts.values()].some(codes=>codes.size>1)
 $('view').innerHTML=stats(keys.length,done,max)+`
 ${items.some(a=>unit(a.code))?'<p class=notice>이전 작업에 단위가 바코드로 저장됐어요. 잘못된 상품을 삭제한 뒤 원본을 다시 붙여넣으세요. 엑셀 복사가 중지됐어요.</p>':''}
+${mixedIpr?'<p class=notice>기존 작업에 여러 상품이 같은 IPR로 저장되어 있어요. 원본을 확인하세요.</p>':''}
 ${pending?'<p class=notice>실물 수량이 없는 '+pending+'건은 미확인으로 남겼어요. 차이만으로 수량을 알 수 없으니 실물 칸에 수량을 입력하세요.</p>':''}
 ${sci?'<p class=notice>지수 표기 바코드 '+sci+'건이 있어요. 끝자리를 원본에서 확인하세요.</p>':''}
 ${items.some(a=>!a.id.startsWith('A'))?'<p class=notice>이전 작업에 A 이외의 위치가 남아 있어요. 새 필터는 새로 붙여넣는 상품부터 적용돼요.</p>':''}
@@ -778,6 +781,7 @@ if(added.hasExponent){
 if(added.source!==added.length+added.excluded)return rejectBox('원본과 추출 건수가 맞지 않아요. 다시 복사하세요.')
 if(!added.length&&added.excluded)return rejectBox('A로 시작하는 Rack bin이 없어 추가하지 않았어요. '+added.excluded+'건 제외')
 if(!added.length) return rejectBox('상품을 추가하지 못했어요. Rack bin 열을 포함해 다시 붙여넣으세요.')
+if(ipr&&new Set(added.map(a=>a.code)).size>1)return rejectBox('IPR 하나에는 상품바코드 한 종류만 등록할 수 있어요. 상품별로 나누어 다시 붙여넣으세요.')
 const boxes=new Map()
 for(const a of items){
   const box=a.box||1
