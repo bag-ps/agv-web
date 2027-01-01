@@ -364,7 +364,7 @@ dialog section{margin-top:18px}
  </div>
  <div id="output">
   <button disabled id="reportTop" onclick="copy('result')"><svg class="icon" aria-hidden="true"><use href="#table"/></svg> <span id="reportLabel">시트 복사</span></button>
-  <p id="reportHint">상품 사이 한 줄 비우기</p>
+  <p id="reportHint" hidden></p>
  </div>
 </aside>
 <div id="start">
@@ -693,7 +693,10 @@ $('boxInfo').textContent=boxCount()+'개'
 $('products').hidden=$('manage').hidden=!items.length
 $('boxList').innerHTML=items.filter((a,i)=>!i||a.box!==items[i-1].box).map(a=>`<button onclick="editIpr(${a.box||1})">${esc(boxName(a))} <span>${a.query?'조회 전용':a.ipr?'수정':'IPR 추가'}</span></button>`).join('')
 if(!items.length){$('setup').open=true;$('manage').open=false}
-$('reportHint').textContent=(hasIpr()?'상품 첫 행에 IPR 포함 · 상품 사이 한 줄 비우기':'상품 사이 한 줄 비우기')+(lookupCount()?' · 조회 '+lookupCount()+'건 제외':'')
+const lookupRows=lookupCount()
+const hint=[hasIpr()?'상품 첫 행에 IPR 포함':'',lookupRows?'조회 '+lookupRows+'건 제외':''].filter(Boolean).join(' · ')
+$('reportHint').textContent=hint
+$('reportHint').hidden=!hint
 $('removeBox').hidden=!items.length
 $('nextBox').textContent='상품 '+(boxCount()+1)
 checkScan()
