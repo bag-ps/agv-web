@@ -950,8 +950,34 @@ function clipboardTable(html){
  }
  return candidates.length===1?candidates[0]:null
 }
+// PPS copies its barcode paragraph on a separate line, with an empty line
+// before the rest of the row. Rejoin only the known 3-column prefix + barcode
+// + Rack bin/unit/quantity suffix; never silently skip a malformed row.
+function clipboardTextRows(text){
+ const lines=String(text||'').split(/\r\n?|\n/)
+ const rows=[]
+ for(let i=0;i<lines.length;i++){
+  const num=i+1
+  let row=lines[i].split('\t')
+  if(row.length===4&&row.slice(0,3).every(v=>v.trim())&&!row[3].trim()){
+   let b=i+1
+   while(b<lines.length&&!lines[b].trim())b++
+   let tail=b+1
+   while(tail<lines.length&&!lines[tail].trim())tail++
+   const barcode=(lines[b]||'').trim()
+   const rest=(lines[tail]||'').split('\t')
+   const anchors=[2,3,4].filter(j=>rack.test((rest[j]||'').trim().toUpperCase())&&unit(rest[j+1]?.trim())&&j+2<rest.length)
+   if(barcode&&/^[A-Za-z0-9_.+,-]+$/.test(barcode)&&anchors.length===1){
+    row=[...row.slice(0,3),barcode,...rest]
+    i=tail
+   }
+  }
+  rows.push(Object.assign(row,{num}))
+ }
+ return rows
+}
 function parseClipboard(text,html){
- const rows=String(text||'').split(/\r\n?|\n/).map((s,i)=>Object.assign(s.split('\t'),{num:i+1}))
+ const rows=clipboardTextRows(text)
  const plain=parse(rows)
  if(plain.hasExponent)return plain
  const tableRows=clipboardTable(html)
