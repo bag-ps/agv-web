@@ -518,7 +518,7 @@ function parse(rows){
    if(code<0)return fail('SKU 바코드 열이 필요해요. SKU 코드와 구분해 주세요.')
    if(qty<0&&real<0)return fail('재고 수량 열이 없어요. 원본 열을 모두 복사하세요.')
    schema={bin,code,qty,real,mark:idx('차이','확인'),person:idx('작업자'),width:h.length,
-    wms:bin===8&&code===3&&qty===10&&idx('단위')===9}
+    wms:bin>=6&&bin<=8&&code===3&&qty===bin+2&&idx('단위')===bin+1}
    continue
   }
   all.source++
@@ -527,19 +527,20 @@ function parse(rows){
    if(row.length===3){
     columns=rack.test(row[0].toUpperCase())&&!rack.test(row[1].toUpperCase())?
       {bin:0,code:1,qty:2}:{bin:1,code:0,qty:2}
-   }else if(row.length>=15&&row.length<=17){
-    columns={bin:8,code:3,qty:10,width:17,wms:true}
+   }else if(row.length>=9&&[6,7,8].some(i=>rack.test((row[i]||'').toUpperCase())&&unit(row[i+1]))){
+    columns={bin:8,code:3,qty:10,wms:true}
    }else if([6,7].includes(row.length)&&rack.test(row[1].toUpperCase())){
     columns={bin:1,code:2,qty:3}
    }else return fail('열 구성을 확인하세요. '+columnHelp)
   }
   let {bin:i,code,qty:q,real,mark,person,width,wms}=columns
-  // Only blank SKU ID and brand cells before Rack bin may collapse in WMS.
+  // WMS may omit blank SKU ID / brand cells or include extra trailing columns.
+  // Use the actual Rack bin and adjacent unit, not the total row width.
   if(wms){
-   const shift=width-row.length
-   if(shift<0||shift>2||!unit(row[i+1-shift]))return fail('재고 수량과 단위 열 위치가 맞지 않아요. 전체 행을 다시 복사하세요.')
-   i-=shift
-   q-=shift
+   const possible=[i,i-1,i-2].filter(j=>j>=6&&rack.test((row[j]||'').toUpperCase())&&unit(row[j+1])&&j+2<row.length)
+   if(possible.length!==1)return fail('Rack bin과 단위 열 위치를 확인할 수 없어요. PPS 표 전체를 다시 복사하세요.')
+   i=possible[0]
+   q=i+2
   }else if(width&&row.length!==width&&!(real>=0&&row.length>Math.max(i,code,q)&&row.length<width)){
    return fail('제목과 열 수가 달라요. 재고 수량 열을 확인하세요.')
   }
@@ -929,7 +930,46 @@ function rejectBox(message){
   $('paste').focus()
   return false
 }
-function addBox(text){
+// Recover exact table cells when browser text copying drops empty cells or table layout.
+function clipboardTable(html){
+ if(!html)return null
+ const template=document.createElement('template')
+ template.innerHTML=html
+ const candidates=[]
+ for(const table of template.content.querySelectorAll('table')){
+  if(table.querySelector('table'))continue
+  const rows=Array.from(table.rows,tr=>Array.from(tr.cells,cell=>cell.textContent.trim()))
+  const header=rows.findIndex(row=>{
+   const h=row.map(x=>x.replace(/\s/g,'').toLowerCase())
+   return h.includes('rackbin')&&h.includes('sku바코드')&&h.includes('재고수량')
+  })
+  if(header<0)continue
+  const tr=Array.from(table.rows).slice(header)
+  if(tr.some(r=>Array.from(r.cells).some(c=>c.colSpan!==1||c.rowSpan!==1)))continue
+  candidates.push(rows.slice(header).map((row,i)=>Object.assign(row,{num:i+1})))
+ }
+ return candidates.length===1?candidates[0]:null
+}
+function parseClipboard(text,html){
+ const rows=String(text||'').split(/\r\n?|\n/).map((s,i)=>Object.assign(s.split('\t'),{num:i+1}))
+ const plain=parse(rows)
+ if(plain.hasExponent)return plain
+ const tableRows=clipboardTable(html)
+ if(!tableRows)return plain
+ const table=parse(tableRows)
+ if(table.hasExponent)return table
+ if(!table.error&&table.source>0){
+  if(!plain.error&&plain.source>0&&(
+    table.source!==plain.source||table.excluded!==plain.excluded||boxSignature(table)!==boxSignature(plain)
+  )){
+   plain.error='클립보드의 표와 텍스트 데이터가 서로 달라요. PPS 표 전체를 다시 복사하세요.'
+   return plain
+  }
+  return table
+ }
+ return plain
+}
+function addBox(text,html=''){
 $('paste').value=''
 $('apply').hidden=true
 $('msg').textContent=''
@@ -939,7 +979,7 @@ if(!checkScan()){
  const invalid=qtyError($('boxQty'))?$('boxQty'):$('scan')
  invalid.focus();invalid.select();return false
 }
-let rows=text.split(/\r\n?|\n/).map((s,i)=>Object.assign(s.split('\t'),{num:i+1})),added=parse(rows)
+let added=parseClipboard(text,html)
 if(added.error)return rejectBox(added.error+' 상품 전체를 추가하지 않았어요.')
 if(added.hasExponent){
   return rejectBox(added.line+'행 · 지수 표기 바코드가 있어 상품 전체를 추가하지 않았어요. 엑셀에서 바코드 열의 표시 형식을 숫자(소수 0자리)로 바꿔 다시 복사하세요. 원래 바코드와 일치하는지도 확인하세요.')
@@ -981,30 +1021,39 @@ toast(boxName(added[0])+' · 원본 '+added.source+'건 · 추출 '+added.length
 
 document.addEventListener?.('paste',e=>{
  if(e.defaultPrevented||e.target.closest?.('input,textarea,dialog,[contenteditable]')||document.querySelector('dialog[open]'))return
- const text=e.clipboardData?.getData('text/plain')
- if(text?.includes('\t')){e.preventDefault();addBox(text)}
+ const text=e.clipboardData?.getData('text/plain'),html=e.clipboardData?.getData('text/html')
+ if(text?.includes('\t')||clipboardTable(html)){e.preventDefault();addBox(text,html)}
 })
 $('boxQty').onpaste=e=>{
- const text=e.clipboardData?.getData('text/plain')
- if(text?.includes('\t')){e.preventDefault();addBox(text)}
+ const text=e.clipboardData?.getData('text/plain'),html=e.clipboardData?.getData('text/html')
+ if(text?.includes('\t')||clipboardTable(html)){e.preventDefault();addBox(text,html)}
 }
 $('paste').onpaste=e=>{
-let text=e.clipboardData?.getData('text/plain')
-if(!text)return
+const text=e.clipboardData?.getData('text/plain'),html=e.clipboardData?.getData('text/html')
+if(!text&&!html)return
 e.preventDefault()
-addBox(text)
+addBox(text,html)
 }
 $('pasteClipboard').onclick=async()=>{
  const button=$('pasteClipboard')
  const original={items,started,scan:$('scan').value,qty:$('boxQty').value,query:$('lookupOnly').checked,paste:$('paste').value}
  button.disabled=true
  try{
-  let text
-  try{text=await navigator.clipboard.readText()}
-  catch{return rejectBox('클립보드 읽기가 허용되지 않았어요. 입력칸에서 Ctrl+V로 붙여넣으세요.')}
+  let text='',html=''
+  try{
+   if(navigator.clipboard.read){
+    for(const item of await navigator.clipboard.read()){
+     if(!text&&item.types.includes('text/plain'))text=await (await item.getType('text/plain')).text()
+     if(!html&&item.types.includes('text/html'))html=await (await item.getType('text/html')).text()
+    }
+   }else text=await navigator.clipboard.readText()
+  }catch{
+   try{text=await navigator.clipboard.readText()}
+   catch{return rejectBox('클립보드 읽기가 허용되지 않았어요. 입력칸에서 Ctrl+V로 붙여넣으세요.')}
+  }
   if(items!==original.items||started!==original.started||$('scan').value!==original.scan||$('boxQty').value!==original.qty||$('lookupOnly').checked!==original.query||$('paste').value!==original.paste)return toast('입력 내용이 바뀌었어요. 다시 붙여넣으세요.')
-  if(!text.trim())return rejectBox('클립보드가 비어 있어요. PPS 재고 데이터를 복사한 뒤 붙여넣으세요.')
-  addBox(text)
+  if(!text.trim()&&!html.trim())return rejectBox('클립보드가 비어 있어요. PPS 재고 데이터를 복사한 뒤 붙여넣으세요.')
+  addBox(text,html)
  }finally{button.disabled=false}
 }
 $('apply').onclick=()=>addBox($('paste').value)
