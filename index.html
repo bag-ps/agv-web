@@ -82,7 +82,6 @@ label{display:block;font-weight:600;font-size:13px;color:#364b45}
 #scan:disabled{background:#eff4f1;color:var(--muted);cursor:default}
 .optional,#boxInfo{font-size:12px;font-weight:400;color:var(--muted);padding-left:3px}
 #paste{resize:vertical;font-size:13px;min-height:60px;border:1px dashed #94aaa0;padding:10px}
-#help{font-size:12px;margin-top:5px}
 #apply{width:100%;margin-top:10px}
 #msg,#iprError,#editError{font-size:13px;margin-top:7px;color:var(--error);overflow-wrap:anywhere}
 #boxList button,#removeBox{justify-content:space-between;width:100%;border:0;background:transparent;font-size:13px;padding:6px 0;white-space:normal;overflow-wrap:anywhere;text-align:left}
@@ -125,18 +124,36 @@ kbd{font:500 12px/1.5 system-ui,sans-serif;letter-spacing:0;padding:0 6px;min-wi
 #start #paste:focus{border:1px solid var(--focus)}
 #start #paste:not(:placeholder-shown),aside #paste:not(:placeholder-shown){background:white;border:1px solid var(--focus)}
 #start #paste:not(:placeholder-shown)+.pasteHint{display:none}
-#start #help{display:flex;align-items:center;gap:6px;margin-top:10px;font-size:13px}
-#start #help .icon{width:15px;height:15px}
-aside #help .icon{display:none}
 #start #apply{width:auto;min-width:142px}
-.example{display:block;margin-top:clamp(18px,3.5vh,34px)}
-.example h3{margin-bottom:10px;font-size:14px}
-.example table{border-collapse:collapse;width:100%;font-size:13px;text-align:left}
-.example th{background:var(--side);color:var(--muted);font-weight:600}
-.example td,.example th{padding:7px 14px;border-bottom:1px solid var(--line)}
-.example td{font:14px/1.4 var(--mono)}
-.example :is(td,th):last-child{text-align:right}
-.example p{margin-top:10px;font-size:12px}
+#queue{display:block;margin-top:24px}
+.queueBar{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+.queueBar h3{font-size:16px}
+#queueCount{color:var(--accent);font-weight:600;font-size:14px}
+#begin{margin-left:auto;min-height:40px;padding-inline:20px;gap:14px}
+#queued{overflow:auto;max-height:max(160px,calc(74dvh - 365px));scrollbar-width:thin;overscroll-behavior:contain;border-bottom:1px solid var(--line)}
+#queued table{border-collapse:separate;border-spacing:0;table-layout:fixed;width:100%;text-align:left}
+#queued th,#queued td{padding:10px 14px;overflow-wrap:anywhere}
+#queued th{position:sticky;top:0;background:#eff4f1;color:#455f54;font-size:13px;font-weight:600}
+#queued th:first-child{width:19%}
+#queued th:nth-child(2){width:34%}
+#queued td{font-size:14px}
+#queued tr+tr td{border-top:1px solid var(--rule)}
+#queued .code{font:15px/1.45 var(--mono);letter-spacing:0}
+#queued mark{font-size:15px}
+#queued .empty{text-align:center;padding-block:24px;color:var(--muted);font-size:13px}
+#queued .index{display:inline-block;padding:0 5px}
+#products[hidden]~#audit{order:2}
+#keys{order:4}
+@media(max-height:680px){
+ #queue{margin-top:16px}
+ #queued{max-height:max(132px,calc(100dvh - 492px))}
+}
+@media(max-width:760px){
+ #queued td,#queued th{padding:9px 5px}
+ #queued .code,#queued mark{font-size:13px}
+ #begin{padding-inline:12px;gap:5px}
+ .queueBar{gap:6px}
+}
 
 /* Counting workspace */
 #view{padding:18px var(--gutter) 24px;display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}
@@ -271,8 +288,6 @@ dialog section{margin-top:18px}
 @media(min-width:991px) and (max-height:680px){
  #start{padding-block:18px}
  #start h2{margin-bottom:13px}
- .example{margin-top:16px}
- .example td,.example th{padding-block:5px}
 }
 @media(max-width:1170px){
  :root{--gutter:16px;--inset:16px}
@@ -319,8 +334,6 @@ dialog section{margin-top:18px}
  #start h2{font-size:22px}
  #start #scan{max-width:none}
  .pager{margin:0 0 0 auto}
- .example td,.example th{padding-inline:6px}
- .example td{font-size:12px}
  footer{flex-wrap:wrap}
  .shift .icon,.bar .sep{display:none}
 }
@@ -415,18 +428,20 @@ dialog section{margin-top:18px}
      <span><kbd>Ctrl</kbd> + <kbd>V</kbd></span>
     </div>
    </div>
-   <p id="help"><svg class="icon" aria-hidden="true"><use href="#info"/></svg> A로 시작하는 위치만 추가해요.</p>
    <div id="msg" role="alert"></div><button id="apply" class="go" hidden>입력한 상품 추가</button>
   </details>
  </div>
- <section class="example" aria-label="입력 형식 예시">
-  <h3>입력 형식 예시</h3>
-  <table>
-   <thead><tr><th>Rack bin</th><th>SKU 바코드</th><th>재고 수량</th></tr></thead>
-   <tbody><tr><td>A1024F02</td><td>8801234567890</td><td>12</td></tr>
-   <tr><td>A1024B14</td><td>8801234567890</td><td>6</td></tr></tbody>
-  </table>
-  <p>같은 렉의 앞뒤 칸은 함께 표시돼요.</p>
+ <section id="queue" aria-labelledby="queueTitle">
+  <div class="queueBar">
+   <h3 id="queueTitle">추가한 상품</h3><span id="queueCount" aria-live="polite">0개</span>
+   <button class="go" id="begin" disabled>작업 시작 <svg class="icon" aria-hidden="true"><use href="#nextIcon"/></svg></button>
+  </div>
+  <div id="queued">
+   <table aria-labelledby="queueTitle">
+    <thead><tr><th>상품</th><th>IPR</th><th>상품 바코드</th></tr></thead>
+    <tbody id="queueRows"></tbody>
+   </table>
+  </div>
  </section>
 </div>
 <div id="view" hidden></div>
@@ -448,7 +463,7 @@ dialog section{margin-top:18px}
 <dialog id=manual><h2>내용을 직접 복사하세요</h2><textarea readonly id=phrase aria-label="복사할 내용" rows=5></textarea><button onclick="$('manual').close()">닫기</button></dialog>
 <script>
 const $=s=>document.getElementById(s),esc=x=>String(x??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
-let items=[],size=3,page=0,timer
+let started=false,items=[],size=3,page=0,timer
 function toast(s){$('note').textContent=s;clearTimeout(timer);timer=setTimeout(()=>$('note').textContent='',2700)}
 const rack=/^([A-Z]\d+)([BF])([0-9A-Z]+)$/
 function scientific(value){
@@ -629,7 +644,7 @@ function persist(){
 try{const fields=shiftFields.map(id=>$(id).value)
 const scan=$('scan').value
 if(!items.length&&!worker&&!scan&&!fields.some(Boolean)&&$('addPanel').open!==false){sessionStorage.removeItem(key);return}
-sessionStorage.setItem(key,JSON.stringify({worker,fields,scan,page,size,items,bad:items.bad,inputOpen:$('addPanel').open!==false}));saved=true}
+sessionStorage.setItem(key,JSON.stringify({started,worker,fields,scan,page,size,items,bad:items.bad,inputOpen:$('addPanel').open!==false}));saved=true}
 catch{saved=false;try{sessionStorage.removeItem(key)}catch{}}
 }
 function restore(){
@@ -637,7 +652,9 @@ try{let d=JSON.parse(sessionStorage.getItem(key));if(!Array.isArray(d?.items))re
 const fields=d.fields?.slice(-2) // Earlier sessions stored a name before station and IPR.
 shiftFields.forEach((id,i)=>$(id).value=fields?.[i]??"")
 $('scan').value=d.scan||'';items=d.items;items.bad=d.bad;worker=d.worker;size=d.size;page=d.page
-$('setup').open=!items.length;$('addPanel').open=d.inputOpen!==false
+// Older sessions with inventory were already in the counting view.
+started=items.length>0 && d.started!==false
+$('setup').open=!started;$('addPanel').open=d.inputOpen!==false
 $('worker').value=worker;work();toast('작업을 복원했어요')}catch{$('msg').textContent='이 브라우저에서 임시 저장을 확인할 수 없어요.'}}
 function number(x){let s=String(x??'').trim();return /^(?:\d+|\d{1,3}(?:,\d{3})+)$/.test(s)&&Number.isSafeInteger(+s.replaceAll(',',''))?+s.replaceAll(',',''):null}
 function diff(a){return a.ok&&number(a.qty)!==null?a.actual-number(a.qty):null}
@@ -720,7 +737,8 @@ function boxInfo(){
 const excluded=items.reduce((n,a)=>n+(a.excluded||0),0)
 $('audit').textContent=items.length?'원본 '+(items.length+excluded+(items.bad||0))+'건 · 추출 '+items.length+'건 · 제외 '+excluded+'건':''
 $('boxInfo').textContent=boxCount()+'개'
-$('products').hidden=$('manage').hidden=!items.length
+$('products').hidden=!started
+$('manage').hidden=!items.length
 $('boxList').innerHTML=items.filter((a,i)=>!i||a.box!==items[i-1].box).map(a=>`<button onclick="editIpr(${a.box||1})">${esc(boxName(a))} <span>${a.query?'조회 전용':a.ipr?'수정':'IPR 추가'}</span></button>`).join('')
 if(!items.length){$('setup').open=true;$('manage').open=false}
 $('ipr').placeholder=hasIpr()?'입력':'0'
@@ -746,7 +764,7 @@ function result(){
 function stats(total,done,max){
  const gaps=items.filter(gap).length
  return `<section class=stats>
- <h2>재고 확인</h2>
+ <h2 tabindex="-1">재고 확인</h2>
  <span class="count">렉 ${total}대 · ${items.length}건 중 <b>${done}건 확인</b></span>
  <progress max="${items.length}" value="${done}" aria-label="조사 진행"></progress>
  ${gaps?'<strong class=warn>차이 '+gaps+'건</strong>':''}
@@ -759,7 +777,7 @@ function stats(total,done,max){
 }
 // Keep the same scan and paste fields, including unsaved text, when switching views.
 function placeInputs(){
- const active=items.length>0, panel=$('addPanel')
+ const active=started, panel=$('addPanel')
  if(active && panel.parentNode===$('firstBox')) $('setup').after(panel)
  if(!active){
   if(panel.parentNode!==$('firstBox')) $('firstBox').append(panel)
@@ -777,12 +795,36 @@ function pickRack(button){
   b.closest('.rack').classList.toggle('selected',active)
  }
 }
+function renderQueue(){
+ const labels=productLabels(),seen=new Set(),rows=[]
+ for(const a of items){
+  const id=productKey(a)
+  if(seen.has(id))continue
+  seen.add(id)
+  const c=String(a.code||'')
+  const ipr=a.query?'조회만':a.ipr||'—'
+  rows.push(`<tr><td><span class="index">${esc(labels.get(id))}</span></td><td>${esc(ipr)}</td><td class="code">${esc(c.slice(0,-4))}<mark>${esc(c.slice(-4))}</mark></td></tr>`)
+ }
+ $('queueRows').innerHTML=rows.join('')||'<tr><td colspan="3" class="empty">아직 추가한 상품이 없어요.</td></tr>'
+ $('queueCount').textContent=rows.length+'개'
+ $('begin').disabled=!rows.length
+}
+$('begin').onclick=()=>{
+ if(!items.length||started)return
+ started=true
+ $('setup').open=$('manage').open=false
+ work()
+ window.scrollTo(0,0)
+ $('view').querySelector('h2').focus({preventScroll:true})
+}
 function work(){
+if(!items.length)started=false
 let focusId=document.activeElement?.id
 placeInputs();persist();boxInfo();$('reportTop').disabled=!recordRows().length
 $('saveState').classList.toggle('unsaved',!saved)
 $('saveState').textContent=items.length?(saved?'이 탭에 임시 저장됨':'임시 저장 불가 · 새로고침 전 복사하세요'):''
-if(!items.length){selectedRack='';$('view').replaceChildren();return}
+if(!started){selectedRack='';$('view').replaceChildren();renderQueue();return}
+$('queueRows').replaceChildren()
 const pending=items.filter(a=>a.pending&&!a.ok).length
 let groups=new Map();items.forEach((a,i)=>{if(!groups.has(a.r))groups.set(a.r,[]);groups.get(a.r).push(i)})
 let keys=[...groups.keys()],max=Math.ceil(keys.length/size),cur=keys.slice(page*size,page*size+size),ids=cur.flatMap(k=>groups.get(k)),done=checkedCount()
@@ -872,8 +914,13 @@ items=items.concat(added);items.bad=bad
 added[0].excluded=added.excluded
 if(!query)$('scan').value=''
 $('lookupOnly').checked=false;syncLookup()
-$('setup').open=$('manage').open=false
-work();toast(boxName(added[0])+' · 원본 '+added.source+'건 · 추출 '+added.length+'건 · 제외 '+added.excluded+'건');return true}
+if(started)$('setup').open=$('manage').open=false
+work()
+if(!started){
+ $('queued').scrollTop=$('queued').scrollHeight
+ if(!added.bad&&!added.excluded)return true
+}
+toast(boxName(added[0])+' · 원본 '+added.source+'건 · 추출 '+added.length+'건 · 제외 '+added.excluded+'건');return true}
 
 document.addEventListener?.('paste',e=>{
  if(e.defaultPrevented||e.target.closest?.('input,textarea,dialog,[contenteditable]')||document.querySelector('dialog[open]'))return
@@ -914,6 +961,7 @@ $('paste').oninput=()=>{$('apply').hidden=!$('paste').value.trim()}
 $('reset').onclick=()=>askBefore('작업을 초기화할까요?','작업자 정보와 모든 상품의 재고 정보, 확인 기록이 삭제돼요.','초기화',()=>{
 items=[];$('addPanel').open=true;worker='';shiftFields.forEach(id=>$(id).value='');$('phrase').value='';page=0;size=3;$('editCode').value=$('scan').value=$('worker').value=$('paste').value='';$('apply').hidden=true;$('lookupOnly').checked=false;syncLookup();$('msg').textContent='';work();toast('작업을 초기화했어요')
 })
+renderQueue()
 restore()
 $('addPanel').ontoggle=persist
 </script></html>
