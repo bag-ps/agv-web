@@ -328,12 +328,12 @@ dialog section{margin-top:18px}
   <div class="fields">
    <label>쿠코드<input id="worker" autocomplete="off" spellcheck="false" placeholder="쿠코드 입력" oninput="setWorker(this.value)"></label>
    <label>3층 PPS 번호<input id="station" inputmode="numeric" autocomplete="off" placeholder="번호" oninput="persist()"></label>
-   <label>IPR 개수<input id="ipr" inputmode="numeric" autocomplete="off" placeholder="개수" oninput="persist()"></label>
+   <label>IPR 개수 <span class="optional">(선택)</span><input id="ipr" inputmode="numeric" autocomplete="off" placeholder="없으면 0" title="로그아웃 보고용 수동 입력 · IPR 정보가 없으면 빈칸도 0으로 처리" oninput="persist()"></label>
   </div>
  </details>
  <details id="manage" hidden>
-  <summary><svg class="icon" aria-hidden="true"><use href="#box"/></svg> 박스 관리 <span id="boxInfo"></span></summary>
-  <div id="boxList"></div><button id="removeBox" hidden>마지막 박스 삭제</button>
+  <summary><svg class="icon" aria-hidden="true"><use href="#box"/></svg> 상품 관리 <span id="boxInfo"></span></summary>
+  <div id="boxList"></div><button id="removeBox" hidden>마지막 상품 삭제</button>
  </details>
  <div id="keys">
   <h3><svg class="icon" aria-hidden="true"><use href="#keysIcon"/></svg> 키보드 단축키</h3>
@@ -344,7 +344,7 @@ dialog section{margin-top:18px}
  </div>
  <div id="output">
   <button disabled id="reportTop" onclick="copy('result')"><svg class="icon" aria-hidden="true"><use href="#table"/></svg> <span id="reportLabel">A~F열 복사</span></button>
-  <p id="reportHint">박스 사이 한 줄 비우기</p>
+  <p id="reportHint">상품 사이 한 줄 비우기</p>
  </div>
 </aside>
 <div id="start">
@@ -352,12 +352,12 @@ dialog section{margin-top:18px}
  <div id="firstBox">
   <details id="addPanel" open>
    <summary><svg class="icon" aria-hidden="true"><use href="#add"/></svg> 상품 추가</summary>
-   <label id="nextLabel"><span id="nextBox">1번 박스</span> IPR <span class="optional">(선택)</span>
+   <label id="nextLabel"><span id="nextBox">상품 1</span> IPR <span class="optional">(선택)</span>
     <input id="scan" autocomplete="off" spellcheck="false" placeholder="스캔 또는 직접 입력" oninput="checkScan();persist()">
    </label>
    <div id="iprError" role="alert"></div>
    <div class="pasteArea">
-    <textarea id="paste" rows="2" aria-label="박스별 재고 붙여넣기" placeholder="현재 재고 붙여넣기  ·  Ctrl+V" aria-describedby="help" spellcheck="false"></textarea>
+    <textarea id="paste" rows="2" aria-label="상품별 재고 붙여넣기" placeholder="현재 재고 붙여넣기  ·  Ctrl+V" aria-describedby="help" spellcheck="false"></textarea>
     <div class="pasteHint" aria-hidden="true">
      <svg viewBox="0 0 90 72" fill="none" stroke="#276451" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round">
       <path stroke="#afc7bb" d="M4 62h82M15 68h12m33 0h7"/>
@@ -375,7 +375,7 @@ dialog section{margin-top:18px}
     </div>
    </div>
    <p id="help"><svg class="icon" aria-hidden="true"><use href="#info"/></svg> A로 시작하는 위치만 추가해요.</p>
-   <div id="msg" role="alert"></div><button id="apply" class="go" hidden>입력한 박스 추가</button>
+   <div id="msg" role="alert"></div><button id="apply" class="go" hidden>입력한 상품 추가</button>
   </details>
  </div>
  <section class="example" aria-label="입력 형식 예시">
@@ -391,7 +391,7 @@ dialog section{margin-top:18px}
 <div id="view" hidden></div>
 </div></main>
 <dialog id=iprForm aria-labelledby=editTitle>
-<h2 id=editTitle></h2><p>박스 전체에 적용돼요. 비우고 저장하면 IPR을 지워요.</p>
+<h2 id=editTitle></h2><p>이 상품의 추가 묶음 전체에 적용돼요. 비우고 저장하면 IPR을 지워요.</p>
 <label for=editCode>IPR 번호</label><input id=editCode autocomplete=off spellcheck=false oninput="$('editError').textContent=''">
 <div id=editError role=alert></div>
 <section><button onclick="$('iprForm').close()">취소</button><button class="wide go" onclick="saveIpr()">저장</button></section></dialog>
@@ -481,14 +481,14 @@ function parse(rows){
 }
 
 async function copy(id){
-if(id==='result'&&items.some(a=>unit(a.code)))return toast('기존 박스의 상품바코드를 먼저 확인하세요.')
+if(id==='result'&&items.some(a=>unit(a.code)))return toast('기존 상품의 상품바코드를 먼저 확인하세요.')
 const batchNumber=page+1
 let el=$(id),data=id==='result'?result():el.value
 try{await navigator.clipboard.writeText(data)}catch{
 if(!el.isConnected||el.value!==data)return toast('화면이 바뀌었어요. 다시 복사하세요.')
 if(id==='result'){document.querySelector('.report').open=true;el.value=data}
 el.focus();el.select();try{if(!document.execCommand('copy'))throw Error()}catch{return toast('자동 복사 실패 · 선택된 내용을 Ctrl+C로 복사하세요.')}}
-toast(id==='result'?boxCount()+'박스 · '+exportLabel()+' 완료':batchNumber+'차 호출 목록 복사 완료')}
+toast(id==='result'?'상품 '+boxCount()+'개 · '+exportLabel()+' 완료':batchNumber+'차 호출 목록 복사 완료')}
 const key='agv.boxes.3'
 let worker='',saved=false
 const shiftFields=['station','ipr']
@@ -500,7 +500,7 @@ function iprProblem(code,box){
  if(!code)return ''
  if(!/^[A-Z0-9][A-Z0-9_-]*$/.test(code))return 'IPR 번호 하나만 입력하세요.'
  const duplicate=items.find(a=>a.ipr===code&&(a.box||1)!==box)
- return duplicate?(duplicate.box||1)+'번 박스에 이미 등록한 IPR이에요.':''
+ return duplicate?'상품 '+(duplicate.box||1)+'에 이미 등록한 IPR이에요.':''
 }
 function checkScan(){
  const message=iprProblem(cleanIpr($('scan').value),0)
@@ -516,7 +516,7 @@ $('scan').onkeydown=e=>{
 }
 function editIpr(box){
  editingBox=box
- $('editTitle').textContent=box+'번 박스 IPR'
+ $('editTitle').textContent='상품 '+box+' IPR (선택)'
  $('editError').textContent=''
  $('editCode').value=items.find(a=>(a.box||1)===box)?.ipr||''
  $('iprForm').showModal()
@@ -530,18 +530,19 @@ function saveIpr(){
  for(const a of items)if((a.box||1)===editingBox)a.ipr=code
  $('iprForm').close()
  work()
- toast(editingBox+'번 박스 IPR '+(code?'저장':'삭제')+' 완료')
+ toast('상품 '+editingBox+' IPR '+(code?'저장':'삭제')+' 완료')
 }
 $('editCode').onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();saveIpr()}}
 function checkedCount(){return items.filter(a=>a.ok).length}
 function shiftMessage(login,now=new Date()){
  const time=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Seoul',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(now).replace(/^0/,'')
  return login?worker.trim()+' ('+time+') 로그인했습니다':
- '3층 '+$('station').value.trim()+'번 pps 로그아웃\n'+worker.trim()+'\n처리 RACK BIN 개수: '+checkedCount()+'개\n처리 IPR 개수: '+number($('ipr').value)+'개'
+ '3층 '+$('station').value.trim()+'번 pps 로그아웃\n'+worker.trim()+'\n처리 RACK BIN 개수: '+checkedCount()+'개\n처리 IPR 개수: '+(number($('ipr').value)??0)+'개'
 }
 async function shiftCopy(login){
  for(const [id,label] of (login?[['worker','쿠코드']]:[['worker','쿠코드'],['station','PPS 번호'],['ipr','IPR 개수']])){
   const value=$(id).value.trim()
+  if(id==='ipr'&&!value&&!hasIpr())continue
   if(!value||(id==='station'&&!/^[0-9]+$/.test(value))||(id==='station'&&!(number(value)>0))||(id==='ipr'&&number(value)===null)){
     $('setup').open=true;$(id).focus();return toast(label+' 입력을 확인하세요.')
   }
@@ -623,17 +624,23 @@ function safe(x){return String(x??'').replace(/[\t\r\n]/g,' ').replace(/^\s*[=+@
 function workerNotice(){return worker.trim()?'A열 쿠코드　'+worker.trim()+' (전체 '+items.length+'행)':'쿠코드를 입력하면 A열에 표시돼요. 지금은 빈칸이에요.'}
 function setWorker(value){worker=value;persist();if(!items.length)return;$('result').value=result();$('personPreview').textContent=workerNotice()}
 function boxCount(){return items.length?(items[items.length-1].box||1):0}
-function boxName(a){return a.ipr||((a.box||1)+'번 박스')}
-function productList(ids){
+function boxName(a){return '상품 '+(a.box||1)+(a.ipr?' · '+a.ipr:'')}
+function productKey(a){return JSON.stringify([a.box||1,String(a.code||'')])}
+function productLabels(){
+ const groups=new Map(),labels=new Map()
+ for(const a of items){const box=a.box||1,c=String(a.code||'');if(!groups.has(box))groups.set(box,new Set());groups.get(box).add(c)}
+ for(const [box,codes] of groups){let i=0;for(const code of codes){i++;labels.set(JSON.stringify([box,code]),String(box)+(codes.size>1?'-'+i:''))}}
+ return labels
+}
+function productList(ids,labels){
  const products=new Map()
  for(const i of ids){
-  const a=items[i],box=a.box||1
-  if(!products.has(a.code))products.set(a.code,new Map())
-  products.get(a.code).set(box,boxName(a))
+  const a=items[i],key=productKey(a)
+  if(!products.has(key))products.set(key,a)
  }
- $('products').innerHTML='<h2><svg class="icon" aria-hidden="true"><use href="#barcode"/></svg> 조사 상품</h2>'+[...products].map(([value,boxes],i)=>{
-  const c=String(value||'')
-  return `<div class=product><div class=productTitle>${products.size>1?'<span class=index>'+(i+1)+'</span>':''}<strong>${[...boxes.values()].map(esc).join('<br>')}</strong></div><div class=barcode>${esc(c.slice(0,-4))}<mark>${esc(c.slice(-4))}</mark></div></div>`
+ $('products').innerHTML='<h2><svg class="icon" aria-hidden="true"><use href="#barcode"/></svg> 조사 상품</h2>'+[...products].map(([key,a])=>{
+  const c=String(a.code||''),title='상품 '+labels.get(key)+(a.ipr?' · '+a.ipr:'')
+  return `<div class=product><div class=productTitle><strong>${esc(title)}</strong></div><div class=barcode>${esc(c.slice(0,-4))}<mark>${esc(c.slice(-4))}</mark></div></div>`
  }).join('')
  return products
 }
@@ -644,9 +651,9 @@ $('boxInfo').textContent=boxCount()+'개'
 $('products').hidden=$('manage').hidden=!items.length
 $('boxList').innerHTML=items.filter((a,i)=>!i||a.box!==items[i-1].box).map(a=>`<button onclick="editIpr(${a.box||1})">${esc(boxName(a))} <span>${a.ipr?'수정':'IPR 추가'}</span></button>`).join('')
 if(!items.length){$('setup').open=true;$('manage').open=false}
-$('reportHint').textContent=hasIpr()?'박스 첫 행에 IPR 포함':'박스 사이 한 줄 비우기'
+$('reportHint').textContent=hasIpr()?'상품 첫 행에 IPR 포함 · 상품 사이 한 줄 비우기':'상품 사이 한 줄 비우기'
 $('removeBox').hidden=!items.length
-$('nextBox').textContent=(boxCount()+1)+'번 박스'
+$('nextBox').textContent='상품 '+(boxCount()+1)
 $('reportLabel').textContent=exportLabel()
 checkScan()
 }
@@ -668,7 +675,7 @@ function exportPanel(){return `<details class="report"><summary><svg class="icon
 </div>
 <p class="columns">A 작업자　 B Rack bin　 C 상품바코드　 D 전산　 E 실물　 F 차이${hasIpr()?'　 G IPR':''}</p>
 <textarea aria-label="엑셀 복사 내용" readonly id="result" rows="5">${esc(result())}</textarea>
-<p>${boxCount()}박스 · ${items.length}건을 입력 순서대로 복사하며 박스 사이는 한 줄 비웁니다. F열에는 일치하면 O, 다르면 차이 수량을 부호 없이 표시합니다.</p>
+<p>상품 ${boxCount()}개 · ${items.length}건을 입력 순서대로 복사하며 상품 사이는 한 줄 비웁니다. F열에는 일치하면 O, 다르면 차이 수량을 부호 없이 표시합니다.</p>
 <p>바코드 앞자리 0을 유지하려면 C열을 텍스트로 설정한 후 A열 첫 빈칸에 붙여넣으세요. 공용 PC에서는 퇴근 전 작업을 초기화하세요.</p>
 </details>`}
 function stats(total,done,max){
@@ -718,13 +725,12 @@ let batches=Array.from({length:max},(_,i)=>{let ar=keys.slice(i*size,i*size+size
 return (i+1)+'차 '+(n===ar.length?'완료':n+'/'+ar.length)+(g?' · 차이 '+g:'')})
 let missing=items.filter(a=>number(a.qty)===null||!a.code).length
 let sci=items.filter(a=>scientific(a.code)).length
-const products=productList(ids),multi=products.size>1
-const labels=new Map([...products.keys()].map((code,i)=>[code,i+1]))
+const labels=productLabels(),products=productList(ids,labels),multi=products.size>1
 $('view').innerHTML=stats(keys.length,done,max)+`
-${items.some(a=>unit(a.code))?'<p class=notice>이전 작업에 단위가 바코드로 저장됐어요. 잘못된 박스를 삭제한 뒤 원본을 다시 붙여넣으세요. 엑셀 복사가 중지됐어요.</p>':''}
+${items.some(a=>unit(a.code))?'<p class=notice>이전 작업에 단위가 바코드로 저장됐어요. 잘못된 상품을 삭제한 뒤 원본을 다시 붙여넣으세요. 엑셀 복사가 중지됐어요.</p>':''}
 ${pending?'<p class=notice>실물 수량이 없는 '+pending+'건은 미확인으로 남겼어요. 차이만으로 수량을 알 수 없으니 실물 칸에 수량을 입력하세요.</p>':''}
 ${sci?'<p class=notice>지수 표기 바코드 '+sci+'건이 있어요. 끝자리를 원본에서 확인하세요.</p>':''}
-${items.some(a=>!a.id.startsWith('A'))?'<p class=notice>이전 작업에 A 이외의 위치가 남아 있어요. 새 필터는 새로 붙여넣는 박스부터 적용돼요.</p>':''}
+${items.some(a=>!a.id.startsWith('A'))?'<p class=notice>이전 작업에 A 이외의 위치가 남아 있어요. 새 필터는 새로 붙여넣는 상품부터 적용돼요.</p>':''}
 ${items.bad?'<p class=notice>위치 오류 '+items.bad+'행 제외 · 호출 전 원본을 확인하세요.</p>':''}
 ${missing?'<p class=notice>원본 수량 또는 바코드가 없는 행 '+missing+'건</p>':''}
 <article class=panel><div class=top><h2><svg class="icon" aria-hidden="true"><use href="#rack"/></svg> 로봇 호출</h2><select id=batch aria-label="차수" onchange="page=+this.value;work()">${batches.map((b,i)=>'<option value="'+i+'" '+(page===i?'selected':'')+'>'+b+'</option>').join('')}</select><select id=batchSize aria-label="호출 대수" onchange="changeBatchSize(this.value)">${[1,2,3,4,5,10].map(x=>'<option value="'+x+'" '+(size===x?'selected':'')+'>'+x+'대씩</option>').join('')}</select></div>
@@ -734,11 +740,11 @@ ${missing?'<p class=notice>원본 수량 또는 바코드가 없는 행 '+missin
 cur.map(k=>{let list=groups.get(k),count=list.filter(i=>items[i].ok).length
 return '<div class="rack'+(selectedRack===k?' selected':'')+'">'+list.map((i,j)=>{
  const a=items[i],c=String(a.code||''),q=number(a.qty),match=a.ok&&!gap(a)&&q!==null
- const details=a.id+' '+(a.box||1)+'번 박스'
+ const details=a.id+' 상품 '+labels.get(productKey(a))
  return `<div class="cols entry ${gap(a)?'wrong':a.ok?'matched':''}">
  <div class=rid>${j?'':`<button type=button class=pickRack value="${k}" aria-pressed="${selectedRack===k}" title="칸과 전산 수량 강조 / 해제" onclick="pickRack(this)"><strong>${k}</strong>${count===list.length?'<span class=done>✓</span>':''}</button>`}</div>
  <div class=slot><em class="${a.side==='B'?'back':''}">${a.side==='B'?'뒤 B':'앞 F'}</em><strong>${a.slot}</strong></div>
- ${multi?`<span class=key><span class=index>${labels.get(a.code)}</span>${esc(c.slice(-4))}</span>`:''}
+ ${multi?`<span class=key><span class=index>${esc(labels.get(productKey(a)))}</span>${esc(c.slice(-4))}</span>`:''}
  <b class=qty>${q??'–'}</b>
  <input class="actual ${a.ok?'':'blank'}" id=edit${i} type=text inputmode=numeric autocomplete=off value="${a.ok?a.actual:''}" placeholder="${a.pending?'확인':'입력'}" aria-label="${details} 실물 수량" title="Enter로 저장 · Esc로 취소 · 비우면 확인 해제" onfocus="this.select()" onkeydown="cellKey(event,${i})" onblur="saveCell(this,${i},true)">
  <strong class=diff>${match?'O':gap(a)?Math.abs(diff(a)):''}</strong>
@@ -765,13 +771,13 @@ $('msg').textContent=''
 const ipr=cleanIpr($('scan').value)
 if(!checkScan()){$('addPanel').open=true;$('scan').focus();$('scan').select();return false}
 let rows=text.split(/\r\n?|\n/).map((s,i)=>Object.assign(s.split('\t'),{num:i+1})),added=parse(rows)
-if(added.error)return rejectBox(added.error+' 박스 전체를 추가하지 않았어요.')
+if(added.error)return rejectBox(added.error+' 상품 전체를 추가하지 않았어요.')
 if(added.hasExponent){
-  return rejectBox(added.line+'행 · 지수 표기 바코드가 있어 박스 전체를 추가하지 않았어요. 엑셀에서 바코드 열의 표시 형식을 숫자(소수 0자리)로 바꿔 다시 복사하세요. 원래 바코드와 일치하는지도 확인하세요.')
+  return rejectBox(added.line+'행 · 지수 표기 바코드가 있어 상품 전체를 추가하지 않았어요. 엑셀에서 바코드 열의 표시 형식을 숫자(소수 0자리)로 바꿔 다시 복사하세요. 원래 바코드와 일치하는지도 확인하세요.')
 }
 if(added.source!==added.length+added.excluded)return rejectBox('원본과 추출 건수가 맞지 않아요. 다시 복사하세요.')
 if(!added.length&&added.excluded)return rejectBox('A로 시작하는 Rack bin이 없어 추가하지 않았어요. '+added.excluded+'건 제외')
-if(!added.length) return rejectBox('박스를 추가하지 못했어요. Rack bin 열을 포함해 다시 붙여넣으세요.')
+if(!added.length) return rejectBox('상품을 추가하지 못했어요. Rack bin 열을 포함해 다시 붙여넣으세요.')
 const boxes=new Map()
 for(const a of items){
   const box=a.box||1
@@ -781,7 +787,7 @@ for(const a of items){
 const incoming=boxSignature(added)
 for(const [box,old] of boxes){
   if(old.length===added.length && boxSignature(old)===incoming){
-    return rejectBox('이미 넣은 '+box+'번 박스예요')
+    return rejectBox('이미 넣은 상품 '+box+'이에요.')
   }
 }
 let n=boxCount()+1
@@ -808,14 +814,14 @@ addBox(text)
 $('apply').onclick=()=>addBox($('paste').value)
 $('removeBox').onclick=()=>{
 let n=boxCount()
-if(n<1||!confirm(n+'번 박스와 해당 확인 기록을 삭제할까요?'))return
+if(n<1||!confirm('상품 '+n+' 및 해당 확인 기록을 삭제할까요?'))return
 let bad=(items.bad||0)-(items[items.length-1].skipped||0)
 items=items.filter(a=>a.box!==n);items.bad=bad;
 page=items.length?Math.min(page,Math.ceil(new Set(items.map(a=>a.r)).size/size)-1):0
-work();toast(n+'번 박스를 삭제했어요')}
+work();toast('상품 '+n+'을 삭제했어요')}
 
 $('paste').oninput=()=>{$('apply').hidden=!$('paste').value.trim()}
-$('reset').onclick=()=>{if(confirm('작업자 정보와 전체 박스의 확인 기록을 모두 지울까요?')){items=[];$('addPanel').open=true;worker='';shiftFields.forEach(id=>$(id).value='');$('phrase').value='';page=0;size=3;$('editCode').value=$('scan').value=$('worker').value=$('paste').value='';$('apply').hidden=true;$('msg').textContent='';work();toast('작업을 초기화했어요')}}
+$('reset').onclick=()=>{if(confirm('작업자 정보와 전체 상품의 확인 기록을 모두 지울까요?')){items=[];$('addPanel').open=true;worker='';shiftFields.forEach(id=>$(id).value='');$('phrase').value='';page=0;size=3;$('editCode').value=$('scan').value=$('worker').value=$('paste').value='';$('apply').hidden=true;$('msg').textContent='';work();toast('작업을 초기화했어요')}}
 restore()
 $('addPanel').ontoggle=persist
 </script></html>
