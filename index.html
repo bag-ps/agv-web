@@ -71,7 +71,12 @@ label{display:block;font-weight:600;font-size:13px;color:#364b45}
 .fields{display:grid;grid-template-columns:1fr 1fr;gap:13px 10px;margin-top:12px}
 .fields label:first-child{grid-column:1/-1}
 .fields input,#scan{margin-top:5px;font-size:14px}
-#nextLabel{margin:10px 0}
+#nextItem{margin:10px 0}
+#nextLabel{margin:0}
+#entryHead{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.lookupOpt{display:flex;align-items:center;gap:5px;white-space:nowrap;font-size:12px;font-weight:500;color:var(--accent);cursor:pointer}
+.lookupOpt input{display:inline-block;width:15px;height:15px;margin:0;padding:0;accent-color:var(--accent)}
+#scan:disabled{background:#eff4f1;color:var(--muted);cursor:default}
 .optional,#boxInfo{font-size:12px;font-weight:400;color:var(--muted);padding-left:3px}
 #paste{resize:vertical;font-size:13px;min-height:60px;border:1px dashed #94aaa0;padding:10px}
 #help{font-size:12px;margin-top:5px}
@@ -100,7 +105,8 @@ kbd{font:500 12px/1.5 system-ui,sans-serif;letter-spacing:0;padding:0 6px;min-wi
 #start{width:min(100%,930px);margin:0 auto;padding:clamp(32px,6.5vh,74px) clamp(30px,5.2vw,90px) 28px}
 #start h2{font-size:26px;margin-bottom:26px}
 #start summary{display:none}
-#start #nextLabel{font-size:14px;margin:0 0 16px}
+#start #nextItem{max-width:350px;margin:0 0 16px}
+#start #nextLabel{font-size:14px;margin:0}
 #start #scan{max-width:350px;margin-top:7px;height:40px}
 #start #iprError{margin:-8px 0 14px}
 .pasteArea{position:relative}
@@ -352,9 +358,10 @@ dialog section{margin-top:18px}
  <div id="firstBox">
   <details id="addPanel" open>
    <summary><svg class="icon" aria-hidden="true"><use href="#add"/></svg> 상품 추가</summary>
-   <label id="nextLabel"><span id="nextBox">상품 1</span> IPR <span class="optional">(선택)</span>
-    <input id="scan" autocomplete="off" spellcheck="false" placeholder="스캔 또는 직접 입력" oninput="checkScan();persist()">
-   </label>
+   <div id="nextItem"><div id="entryHead">
+    <label id="nextLabel" for="scan"><span id="nextBox">상품 1</span> IPR <span class="optional">(선택)</span></label>
+    <label class="lookupOpt" title="조회 상품은 엑셀 복사 및 로그아웃 집계에서 제외돼요."><input type="checkbox" id="lookupOnly" onchange="syncLookup()">조회만</label>
+   </div><input id="scan" autocomplete="off" spellcheck="false" placeholder="스캔 또는 직접 입력" oninput="checkScan();persist()"></div>
    <div id="iprError" role="alert"></div>
    <div class="pasteArea">
     <textarea id="paste" rows="2" aria-label="상품별 재고 붙여넣기" placeholder="현재 재고 붙여넣기  ·  Ctrl+V" aria-describedby="help" spellcheck="false"></textarea>
@@ -481,20 +488,25 @@ function parse(rows){
 }
 
 async function copy(id){
-if(id==='result'&&items.some(a=>unit(a.code)))return toast('기존 상품의 상품바코드를 먼저 확인하세요.')
+if(id==='result'&&!recordRows().length)return toast('기록할 상품이 없어요. 조회 상품은 제외됩니다.')
+if(id==='result'&&recordRows().some(a=>unit(a.code)))return toast('기존 상품의 상품바코드를 먼저 확인하세요.')
 const batchNumber=page+1
 let el=$(id),data=id==='result'?result():el.value
 try{await navigator.clipboard.writeText(data)}catch{
 if(!el.isConnected||el.value!==data)return toast('화면이 바뀌었어요. 다시 복사하세요.')
 if(id==='result'){document.querySelector('.report').open=true;el.value=data}
 el.focus();el.select();try{if(!document.execCommand('copy'))throw Error()}catch{return toast('자동 복사 실패 · 선택된 내용을 Ctrl+C로 복사하세요.')}}
-toast(id==='result'?'상품 '+boxCount()+'개 · '+exportLabel()+' 완료':batchNumber+'차 호출 목록 복사 완료')}
+toast(id==='result'?'상품 '+recordGroupCount()+'개 · '+exportLabel()+' 완료':batchNumber+'차 호출 목록 복사 완료')}
 const key='agv.boxes.3'
 let worker='',saved=false
 const shiftFields=['station','ipr']
 let editingBox=0
 const cleanIpr=value=>String(value||'').trim().toUpperCase()
-function hasIpr(){return items.some(a=>a.ipr)}
+function recordRows(){return items.filter(a=>!a.query)}
+function recordGroupCount(){return new Set(recordRows().map(a=>a.box||1)).size}
+function lookupCount(){return items.filter(a=>a.query).length}
+function recordedCheckedCount(){return recordRows().filter(a=>a.ok).length}
+function hasIpr(){return recordRows().some(a=>a.ipr)}
 function exportLabel(){return hasIpr()?'A~G열 복사':'A~F열 복사'}
 function iprProblem(code,box){
  if(!code)return ''
@@ -502,8 +514,15 @@ function iprProblem(code,box){
  const duplicate=items.find(a=>a.ipr===code&&(a.box||1)!==box)
  return duplicate?'상품 '+(duplicate.box||1)+'에 이미 등록한 IPR이에요.':''
 }
+function syncLookup(){
+ const query=$('lookupOnly').checked
+ $('scan').disabled=query
+ $('scan').placeholder=query?'조회만 · IPR 사용 안 함':'스캔 또는 직접 입력'
+ $('apply').textContent=query?'조회 상품 추가':'입력한 상품 추가'
+ checkScan()
+}
 function checkScan(){
- const message=iprProblem(cleanIpr($('scan').value),0)
+ const message=$('lookupOnly').checked?'':iprProblem(cleanIpr($('scan').value),0)
  $('iprError').textContent=message
  return !message
 }
@@ -515,6 +534,7 @@ $('scan').onkeydown=e=>{
  }
 }
 function editIpr(box){
+ if(items.some(a=>(a.box||1)===box&&a.query))return toast('조회 상품에는 IPR을 등록하지 않아요.')
  editingBox=box
  $('editTitle').textContent='상품 '+box+' IPR (선택)'
  $('editError').textContent=''
@@ -525,6 +545,7 @@ function editIpr(box){
 }
 function saveIpr(){
  const code=cleanIpr($('editCode').value)
+ if(items.some(a=>(a.box||1)===editingBox&&a.query))return toast('조회 상품에는 IPR을 등록하지 않아요.')
  const message=iprProblem(code,editingBox)||(code&&new Set(items.filter(a=>(a.box||1)===editingBox).map(a=>a.code)).size>1?'IPR 하나에는 바코드 한 종류만 등록할 수 있어요.':'')
  if(message){$('editError').textContent=message;$('editCode').select();return}
  for(const a of items)if((a.box||1)===editingBox)a.ipr=code
@@ -537,7 +558,7 @@ function checkedCount(){return items.filter(a=>a.ok).length}
 function shiftMessage(login,now=new Date()){
  const time=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Seoul',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(now).replace(/^0/,'')
  return login?worker.trim()+' ('+time+') 로그인했습니다':
- '3층 '+$('station').value.trim()+'번 pps 로그아웃\n'+worker.trim()+'\n처리 RACK BIN 개수: '+checkedCount()+'개\n처리 IPR 개수: '+(number($('ipr').value)??0)+'개'
+ '3층 '+$('station').value.trim()+'번 pps 로그아웃\n'+worker.trim()+'\n처리 RACK BIN 개수: '+recordedCheckedCount()+'개\n처리 IPR 개수: '+(number($('ipr').value)??0)+'개'
 }
 async function shiftCopy(login){
  for(const [id,label] of (login?[['worker','쿠코드']]:[['worker','쿠코드'],['station','PPS 번호'],['ipr','IPR 개수']])){
@@ -550,7 +571,7 @@ async function shiftCopy(login){
  const message=shiftMessage(login)
  try{await navigator.clipboard.writeText(message)}
  catch{$('phrase').value=message;$('manual').showModal();$('phrase').select();return}
- toast(login?'로그인 복사 완료':'로그아웃 복사 완료 · Rack bin '+checkedCount()+'건')
+ toast(login?'로그인 복사 완료':'로그아웃 복사 완료 · Rack bin '+recordedCheckedCount()+'건')
 }
 function persist(){
 try{const fields=shiftFields.map(id=>$(id).value)
@@ -621,10 +642,10 @@ function nextCall(){
  copy('call')
 }
 function safe(x){return String(x??'').replace(/[\t\r\n]/g,' ').replace(/^\s*[=+@-]/,"'$&")}
-function workerNotice(){return worker.trim()?'A열 쿠코드　'+worker.trim()+' (전체 '+items.length+'행)':'쿠코드를 입력하면 A열에 표시돼요. 지금은 빈칸이에요.'}
+function workerNotice(){return worker.trim()?'A열 쿠코드　'+worker.trim()+' (기록 '+recordRows().length+'행)':'쿠코드를 입력하면 A열에 표시돼요. 지금은 빈칸이에요.'}
 function setWorker(value){worker=value;persist();if(!items.length)return;$('result').value=result();$('personPreview').textContent=workerNotice()}
 function boxCount(){return items.length?(items[items.length-1].box||1):0}
-function boxName(a){return '상품 '+(a.box||1)+(a.ipr?' · '+a.ipr:'')}
+function boxName(a){return '상품 '+(a.box||1)+(a.query?' · 조회':a.ipr?' · '+a.ipr:'')}
 function productKey(a){return JSON.stringify([a.box||1,String(a.code||'')])}
 function productLabels(){
  const groups=new Map(),labels=new Map()
@@ -639,7 +660,7 @@ function productList(ids,labels){
   if(!products.has(key))products.set(key,a)
  }
  $('products').innerHTML='<h2><svg class="icon" aria-hidden="true"><use href="#barcode"/></svg> 조사 상품</h2>'+[...products].map(([key,a])=>{
-  const c=String(a.code||''),title='상품 '+labels.get(key)+(a.ipr?' · '+a.ipr:'')
+  const c=String(a.code||''),title='상품 '+labels.get(key)+(a.query?' · 조회':a.ipr?' · '+a.ipr:'')
   return `<div class=product><div class=productTitle><strong>${esc(title)}</strong></div><div class=barcode>${esc(c.slice(0,-4))}<mark>${esc(c.slice(-4))}</mark></div></div>`
  }).join('')
  return products
@@ -649,18 +670,18 @@ const excluded=items.reduce((n,a)=>n+(a.excluded||0),0)
 $('audit').textContent=items.length?'원본 '+(items.length+excluded+(items.bad||0))+'건 · 추출 '+items.length+'건 · 제외 '+excluded+'건':''
 $('boxInfo').textContent=boxCount()+'개'
 $('products').hidden=$('manage').hidden=!items.length
-$('boxList').innerHTML=items.filter((a,i)=>!i||a.box!==items[i-1].box).map(a=>`<button onclick="editIpr(${a.box||1})">${esc(boxName(a))} <span>${a.ipr?'수정':'IPR 추가'}</span></button>`).join('')
+$('boxList').innerHTML=items.filter((a,i)=>!i||a.box!==items[i-1].box).map(a=>`<button onclick="editIpr(${a.box||1})">${esc(boxName(a))} <span>${a.query?'조회 전용':a.ipr?'수정':'IPR 추가'}</span></button>`).join('')
 if(!items.length){$('setup').open=true;$('manage').open=false}
-$('reportHint').textContent=hasIpr()?'상품 첫 행에 IPR 포함 · 상품 사이 한 줄 비우기':'상품 사이 한 줄 비우기'
+$('reportHint').textContent=(hasIpr()?'상품 첫 행에 IPR 포함 · 상품 사이 한 줄 비우기':'상품 사이 한 줄 비우기')+(lookupCount()?' · 조회 '+lookupCount()+'건 제외':'')
 $('removeBox').hidden=!items.length
 $('nextBox').textContent='상품 '+(boxCount()+1)
 $('reportLabel').textContent=exportLabel()
 checkScan()
 }
 function result(){
- const include=hasIpr(),rows=[]
- items.forEach((a,i)=>{
-  const first=!i||(items[i-1].box||1)!==(a.box||1)
+ const include=hasIpr(),rows=[],records=recordRows()
+ records.forEach((a,i)=>{
+  const first=!i||(records[i-1].box||1)!==(a.box||1)
   if(i&&first)rows.push('\t'.repeat(include?6:5))
   const row=[safe(worker.trim()),a.id,safe(a.code),number(a.qty)??'',a.ok?a.actual:'',diff(a)===null?'':gap(a)?Math.abs(diff(a)):'O']
   if(include)row.push(first?safe(a.ipr):'')
@@ -671,11 +692,11 @@ function result(){
 function exportPanel(){return `<details class="report"><summary><svg class="icon" aria-hidden="true"><use href="#table"/></svg> 엑셀 미리보기</summary>
 <div class="reportHead">
  <p id="personPreview">${esc(workerNotice())}</p>
- <button class="go" onclick="copy('result')"><svg class="icon" aria-hidden="true"><use href="#dup"/></svg>${exportLabel()}</button>
+ <button class="go" ${recordRows().length?'':'disabled'} onclick="copy('result')"><svg class="icon" aria-hidden="true"><use href="#dup"/></svg>${exportLabel()}</button>
 </div>
 <p class="columns">A 작업자　 B Rack bin　 C 상품바코드　 D 전산　 E 실물　 F 차이${hasIpr()?'　 G IPR':''}</p>
 <textarea aria-label="엑셀 복사 내용" readonly id="result" rows="5">${esc(result())}</textarea>
-<p>상품 ${boxCount()}개 · ${items.length}건을 입력 순서대로 복사하며 상품 사이는 한 줄 비웁니다. F열에는 일치하면 O, 다르면 차이 수량을 부호 없이 표시합니다.</p>
+<p>상품 ${recordGroupCount()}개 · ${recordRows().length}건을 입력 순서대로 복사하며 상품 사이는 한 줄 비웁니다. ${lookupCount()?'조회 '+lookupCount()+'건 제외. ':''} F열에는 일치하면 O, 다르면 차이 수량을 부호 없이 표시합니다.</p>
 <p>바코드 앞자리 0을 유지하려면 C열을 텍스트로 설정한 후 A열 첫 빈칸에 붙여넣으세요. 공용 PC에서는 퇴근 전 작업을 초기화하세요.</p>
 </details>`}
 function stats(total,done,max){
@@ -685,6 +706,7 @@ function stats(total,done,max){
  <span class="count">렉 ${total}대 · ${items.length}건 중 <b>${done}건 확인</b></span>
  <progress max="${items.length}" value="${done}" aria-label="조사 진행"></progress>
  ${gaps?'<strong class=warn>차이 '+gaps+'건</strong>':''}
+ ${lookupCount()?'<span class=count title="엑셀 기록 및 로그아웃 집계에서 제외">조회 '+lookupCount()+'건</span>':''}
  <div class="pager">
   <button id=prev ${page?'':'disabled'} onclick="page--;work()" aria-label="이전 차수"><svg class="icon" aria-hidden="true"><use href="#prevIcon"/></svg></button>
   <span>${page+1} / ${max}차</span>
@@ -713,7 +735,7 @@ function pickRack(button){
 }
 function work(){
 let focusId=document.activeElement?.id
-placeInputs();persist();boxInfo();$('reportTop').disabled=!items.length
+placeInputs();persist();boxInfo();$('reportTop').disabled=!recordRows().length
 $('saveState').classList.toggle('unsaved',!saved)
 $('saveState').textContent=items.length?(saved?'이 탭에 임시 저장됨':'임시 저장 불가 · 새로고침 전 복사하세요'):''
 if(!items.length){selectedRack='';$('view').replaceChildren();return}
@@ -743,11 +765,11 @@ ${missing?'<p class=notice>원본 수량 또는 바코드가 없는 행 '+missin
 cur.map(k=>{let list=groups.get(k),count=list.filter(i=>items[i].ok).length
 return '<div class="rack'+(selectedRack===k?' selected':'')+'">'+list.map((i,j)=>{
  const a=items[i],c=String(a.code||''),q=number(a.qty),match=a.ok&&!gap(a)&&q!==null
- const details=a.id+' 상품 '+labels.get(productKey(a))
+ const details=a.id+' 상품 '+labels.get(productKey(a))+(a.query?' 조회':'')
  return `<div class="cols entry ${gap(a)?'wrong':a.ok?'matched':''}">
  <div class=rid>${j?'':`<button type=button class=pickRack value="${k}" aria-pressed="${selectedRack===k}" title="칸과 전산 수량 강조 / 해제" onclick="pickRack(this)"><strong>${k}</strong>${count===list.length?'<span class=done>✓</span>':''}</button>`}</div>
  <div class=slot><em class="${a.side==='B'?'back':''}">${a.side==='B'?'뒤 B':'앞 F'}</em><strong>${a.slot}</strong></div>
- ${multi?`<span class=key><span class=index>${esc(labels.get(productKey(a)))}</span>${esc(c.slice(-4))}</span>`:''}
+ ${multi?`<span class=key><span class=index${a.query?' title="조회 전용"':''}>${esc(labels.get(productKey(a)))}</span>${esc(c.slice(-4))}${a.query?'<small title="기록 제외">조회</small>':''}</span>`:''}
  <b class=qty>${q??'–'}</b>
  <input class="actual ${a.ok?'':'blank'}" id=edit${i} type=text inputmode=numeric autocomplete=off value="${a.ok?a.actual:''}" placeholder="${a.pending?'확인':'입력'}" aria-label="${details} 실물 수량" title="Enter로 저장 · Esc로 취소 · 비우면 확인 해제" onfocus="this.select()" onkeydown="cellKey(event,${i})" onblur="saveCell(this,${i},true)">
  <strong class=diff>${match?'O':gap(a)?Math.abs(diff(a)):''}</strong>
@@ -771,7 +793,7 @@ function addBox(text){
 $('paste').value=''
 $('apply').hidden=true
 $('msg').textContent=''
-const ipr=cleanIpr($('scan').value)
+const query=Boolean($('lookupOnly').checked),ipr=query?'':cleanIpr($('scan').value)
 if(!checkScan()){$('addPanel').open=true;$('scan').focus();$('scan').select();return false}
 let rows=text.split(/\r\n?|\n/).map((s,i)=>Object.assign(s.split('\t'),{num:i+1})),added=parse(rows)
 if(added.error)return rejectBox(added.error+' 상품 전체를 추가하지 않았어요.')
@@ -790,17 +812,19 @@ for(const a of items){
 }
 const incoming=boxSignature(added)
 for(const [box,old] of boxes){
+  if(Boolean(old[0].query)!==query)continue
   if(old.length===added.length && boxSignature(old)===incoming){
     return rejectBox('이미 넣은 상품 '+box+'이에요.')
   }
 }
 let n=boxCount()+1
-for(let a of added){a.box=n;a.ipr=ipr;a.skipped=added.bad||0}
+for(let a of added){a.box=n;a.ipr=ipr;a.skipped=added.bad||0;if(query)a.query=true}
 let bad=(items.bad||0)+(added.bad||0)
 items=items.concat(added);items.bad=bad
 
 added[0].excluded=added.excluded
-$('scan').value=''
+if(!query)$('scan').value=''
+$('lookupOnly').checked=false;syncLookup()
 $('setup').open=$('manage').open=false
 work();toast(boxName(added[0])+' · 원본 '+added.source+'건 · 추출 '+added.length+'건 · 제외 '+added.excluded+'건');return true}
 
@@ -825,7 +849,7 @@ page=items.length?Math.min(page,Math.ceil(new Set(items.map(a=>a.r)).size/size)-
 work();toast('상품 '+n+'을 삭제했어요')}
 
 $('paste').oninput=()=>{$('apply').hidden=!$('paste').value.trim()}
-$('reset').onclick=()=>{if(confirm('작업자 정보와 전체 상품의 확인 기록을 모두 지울까요?')){items=[];$('addPanel').open=true;worker='';shiftFields.forEach(id=>$(id).value='');$('phrase').value='';page=0;size=3;$('editCode').value=$('scan').value=$('worker').value=$('paste').value='';$('apply').hidden=true;$('msg').textContent='';work();toast('작업을 초기화했어요')}}
+$('reset').onclick=()=>{if(confirm('작업자 정보와 전체 상품의 확인 기록을 모두 지울까요?')){items=[];$('addPanel').open=true;worker='';shiftFields.forEach(id=>$(id).value='');$('phrase').value='';page=0;size=3;$('editCode').value=$('scan').value=$('worker').value=$('paste').value='';$('apply').hidden=true;$('lookupOnly').checked=false;syncLookup();$('msg').textContent='';work();toast('작업을 초기화했어요')}}
 restore()
 $('addPanel').ontoggle=persist
 </script></html>
