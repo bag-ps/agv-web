@@ -47,6 +47,9 @@ header button{padding:7px 10px;background:none;border:0;color:#f0f6f3;font-size:
 header button .icon{color:#b9d4c9;width:16px}
 header button:hover:not(:disabled){background:#ffffff18;color:white}
 header button:focus-visible{outline-color:#b9f3d8}
+.iprCount{display:flex;align-items:center;gap:8px;flex:none;color:#f0f6f3;font-weight:500}
+#ipr{width:56px;height:30px;padding:3px 6px;text-align:center;color:var(--ink);font-size:14px;font-weight:600;font-variant-numeric:tabular-nums}
+#ipr:focus{outline:2px solid #a6edd0;outline-offset:2px}
 .bar .sep{width:1px;height:18px;background:#ffffff38;margin:0 5px}
 .layout{max-width:1760px;margin:auto;display:grid;grid-template-columns:clamp(246px,19vw,296px) minmax(0,1fr);align-items:start}
 aside{display:flex;flex-direction:column;background:var(--side);border-inline-end:1px solid var(--line);height:calc(100vh - var(--head));height:calc(100dvh - var(--head));position:sticky;top:var(--head);overflow:auto;scrollbar-width:thin;padding:0 var(--inset)}
@@ -68,8 +71,7 @@ summary:after{content:"";width:6px;height:6px;transform:rotate(45deg);border:sol
 details[open]>summary:after{transform:rotate(-135deg);margin-top:4px}
 summary:hover{color:var(--accent)}
 label{display:block;font-weight:600;font-size:13px;color:#364b45}
-.fields{display:grid;grid-template-columns:1fr 1fr;gap:13px 10px;margin-top:12px}
-.fields label:first-child{grid-column:1/-1}
+.fields{display:grid;gap:13px;margin-top:12px}
 .fields input,#scan{margin-top:5px;font-size:14px}
 #nextItem{margin:10px 0}
 #nextLabel{margin:0}
@@ -346,6 +348,8 @@ dialog section{margin-top:18px}
  </h1>
  <small class="wide" id="saveState"></small>
  <button class="shift" onclick="shiftCopy(true)"><svg class="icon" aria-hidden="true"><use href="#login"/></svg> 로그인 복사</button>
+ <span class="sep"></span>
+ <label class="iprCount">IPR 개수<input id="ipr" inputmode="numeric" autocomplete="off" placeholder="0" title="로그아웃 보고용 수동 입력 · IPR 정보가 없으면 빈칸도 0으로 처리" oninput="persist()"></label>
  <button class="shift" onclick="shiftCopy(false)"><svg class="icon" aria-hidden="true"><use href="#logout"/></svg> 로그아웃 복사</button>
  <span class="sep"></span>
  <button id="reset"><svg class="icon" aria-hidden="true"><use href="#resetIcon"/></svg> 작업 초기화</button>
@@ -359,7 +363,6 @@ dialog section{margin-top:18px}
   <div class="fields">
    <label>쿠코드<input id="worker" autocomplete="off" spellcheck="false" placeholder="쿠코드 입력" oninput="setWorker(this.value)"></label>
    <label>3층 PPS 번호<input id="station" inputmode="numeric" autocomplete="off" placeholder="번호" oninput="persist()"></label>
-   <label>IPR 개수 <span class="optional">(선택)</span><input id="ipr" inputmode="numeric" autocomplete="off" placeholder="없으면 0" title="로그아웃 보고용 수동 입력 · IPR 정보가 없으면 빈칸도 0으로 처리" oninput="persist()"></label>
   </div>
  </details>
  <details id="manage" hidden>
@@ -598,7 +601,8 @@ async function shiftCopy(login){
   const value=$(id).value.trim()
   if(id==='ipr'&&!value&&!hasIpr())continue
   if(!value||(id==='station'&&!/^[0-9]+$/.test(value))||(id==='station'&&!(number(value)>0))||(id==='ipr'&&number(value)===null)){
-    $('setup').open=true;$(id).focus();return toast(label+' 입력을 확인하세요.')
+    if(id!=='ipr')$('setup').open=true
+    $(id).focus();return toast(label+' 입력을 확인하세요.')
   }
  }
  const message=shiftMessage(login)
@@ -704,6 +708,7 @@ $('boxInfo').textContent=boxCount()+'개'
 $('products').hidden=$('manage').hidden=!items.length
 $('boxList').innerHTML=items.filter((a,i)=>!i||a.box!==items[i-1].box).map(a=>`<button onclick="editIpr(${a.box||1})">${esc(boxName(a))} <span>${a.query?'조회 전용':a.ipr?'수정':'IPR 추가'}</span></button>`).join('')
 if(!items.length){$('setup').open=true;$('manage').open=false}
+$('ipr').placeholder=hasIpr()?'입력':'0'
 const lookupRows=lookupCount()
 const hint=[hasIpr()?'상품 첫 행에 IPR 포함':'',lookupRows?'조회 '+lookupRows+'건 제외':''].filter(Boolean).join(' · ')
 $('reportHint').textContent=hint
