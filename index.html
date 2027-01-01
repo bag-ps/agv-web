@@ -50,6 +50,7 @@ header button:focus-visible{outline-color:#b9f3d8}
 .iprCount{display:flex;align-items:center;gap:8px;flex:none;color:#f0f6f3;font-weight:500}
 #ipr{width:56px;height:30px;padding:3px 6px;text-align:center;color:var(--ink);font-size:14px;font-weight:600;font-variant-numeric:tabular-nums}
 #ipr:focus{outline:2px solid #a6edd0;outline-offset:2px}
+#ipr:focus::placeholder{opacity:0}
 .bar .sep{width:1px;height:18px;background:#ffffff38;margin:0 5px}
 .layout{max-width:1760px;margin:auto;display:grid;grid-template-columns:clamp(246px,19vw,296px) minmax(0,1fr);align-items:start}
 aside{display:flex;flex-direction:column;background:var(--side);border-inline-end:1px solid var(--line);height:calc(100vh - var(--head));height:calc(100dvh - var(--head));position:sticky;top:var(--head);overflow:auto;scrollbar-width:thin;padding:0 var(--inset)}
