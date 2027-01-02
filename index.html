@@ -715,9 +715,14 @@ $('worker').value=worker;work();toast('작업을 복원했어요')}catch{$('msg'
 function number(x){let s=String(x??'').trim();return /^(?:\d+|\d{1,3}(?:,\d{3})+)$/.test(s)&&Number.isSafeInteger(+s.replaceAll(',',''))?+s.replaceAll(',',''):null}
 function diff(a){return a.ok&&number(a.qty)!==null?a.actual-number(a.qty):null}
 function gap(a){return diff(a)!==null&&diff(a)!==0}
-function toggle(i){
-let a=items[i];if(gap(a)||number(a.qty)===null)return
-a.ok=!a.ok;a.actual=a.ok?number(a.qty):null;work()}
+// Use the action shown before blur saved the input, not the updated row state.
+function confirmRow(i,cancel){
+ const a=items[i],qty=number(a.qty)
+ if(gap(a)||qty===null)return
+ a.ok=!cancel
+ a.actual=cancel?null:qty
+ work()
+}
 // Save before the next action, without removing its click target during blur.
 let pressing=false,refreshAfterClick=null
 document.addEventListener('pointerdown',()=>{pressing=true},true)
@@ -792,24 +797,24 @@ function adjacentBatch(direction,batches=batchState().batches){
  }
  return -1
 }
-function previousBatch(){
- const target=adjacentBatch(-1)
- if(target<0)return
- page=target;work()
-}
-function nextCall(){
- const {batches}=batchState(),target=adjacentBatch(1,batches)
- if(target<0)return
- const current=batches[page],remaining=current?current.ids.length-current.done:0
- const advance=()=>{
-  const next=adjacentBatch(1)
-  if(next<0)return
-  page=next;work();copy('call')
+function moveBatch(target,copyCall=false){
+ const {batches}=batchState()
+ if(target===page||!batches[target])return
+ const current=batches[page],remaining=current.ids.length-current.done
+ const move=()=>{
+  page=target
+  work()
+  if(copyCall)copy('call')
  }
- if(remaining>0){
-  askBefore((page+1)+'차 미확인 '+remaining+'건','아직 수량을 확인하지 않은 랙빈이 있어요. 확인하지 않은 행은 그대로 남습니다. 다음 차수로 이동할까요?','다음 차수 복사',advance)
- }else advance()
+ if(!remaining)return move()
+ // A select changes its value before the confirmation dialog is shown.
+ $('batch').value=String(page)
+ askBefore((page+1)+'차 미확인 '+remaining+'건',
+  '아직 수량을 확인하지 않은 랙빈이 있어요. 확인하지 않은 행은 그대로 남습니다. '+(target+1)+'차로 이동할까요?',
+  copyCall?'다음 차수 복사':'이동',move)
 }
+function previousBatch(){moveBatch(adjacentBatch(-1))}
+function nextCall(){moveBatch(adjacentBatch(1),true)}
 function setHideDone(value){hideDone=Boolean(value);work()}
 
 function safe(x){return String(x??'').replace(/[\t\r\n]/g,' ').replace(/^\s*[=+@-]/,"'$&")}
@@ -969,7 +974,7 @@ ${sci?'<p class=notice>지수 표기 바코드 '+sci+'건이 있어요. 끝자�
 ${items.some(a=>!a.id.startsWith('A'))?'<p class=notice>이전 작업에 A 이외의 위치가 남아 있어요. 새 필터는 새로 붙여넣는 상품부터 적용돼요.</p>':''}
 ${items.bad?'<p class=notice>위치 오류 '+items.bad+'행 제외 · 호출 전 원본을 확인하세요.</p>':''}
 ${missing?'<p class=notice>원본 수량 또는 바코드가 없는 행 '+missing+'건</p>':''}
-<article class=panel><div class=top><h2><svg class="icon" aria-hidden="true"><use href="#rack"/></svg> 로봇 호출</h2><select id=batch aria-label="차수" onchange="page=+this.value;work()">${batchOptions}</select><select id=batchSize aria-label="호출 대수" onchange="changeBatchSize(this.value)">${batchSizes.map(x=>'<option value="'+x+'" '+(size===x?'selected':'')+'>'+x+'대씩</option>').join('')}</select></div>
+<article class=panel><div class=top><h2><svg class="icon" aria-hidden="true"><use href="#rack"/></svg> 로봇 호출</h2><select id=batch aria-label="차수" onchange="moveBatch(+this.value)">${batchOptions}</select><select id=batchSize aria-label="호출 대수" onchange="changeBatchSize(this.value)">${batchSizes.map(x=>'<option value="'+x+'" '+(size===x?'selected':'')+'>'+x+'대씩</option>').join('')}</select></div>
 
 <div class=actions><textarea aria-label="호출할 전체 위치" readonly id=call rows=1 wrap=off>${ids.map(i=>items[i].id).join(',')}</textarea><button class=go ${hiddenCurrent?'disabled':''} onclick="copy('call')"><svg class=icon aria-hidden=true><use href="#dup"/></svg>호출 목록 복사</button></div></article>
 ${hiddenCurrent?'<div class="doneEmpty">'+(batches.every(b=>b.complete)?'모든 차수 확인을 완료했어요.':(page+1)+'차 확인 완료 · 미완료 차수로 이동하세요.')+'<br>완료 숨기기를 해제하면 조사 기록을 볼 수 있어요.</div>':''}<div class="sheet${multi?' multi':''}${ids.some(i=>items[i].query)?' hasLookup':''}" ${hiddenCurrent?'hidden':''}><div class="cols labels"><span>렉 번호</span><span>방향 · 칸</span><span class=barcodeHead>바코드</span><span>전산</span><span>실물</span><span>차이</span><span>확인</span></div>`+
@@ -987,7 +992,7 @@ return '<div class="rack'+(selectedRack===k?' selected':'')+'" style="--rows:'+l
  <b class=qty>${q??'–'}</b>
  <input class="actual ${a.ok?'':'blank'}" id=edit${i} type=text inputmode=numeric autocomplete=off value="${a.ok?a.actual:''}" placeholder="${a.pending?'확인':'입력'}" aria-label="${details} 실물 수량" title="Enter로 저장 · Esc로 취소 · 비우면 확인 해제" onfocus="this.select()" onkeydown="cellKey(event,${i})" onblur="saveCell(this,${i},true)">
  <strong class=diff>${match?'O':gap(a)?Math.abs(diff(a)):''}</strong>
- <button id=ok${i} class="ok ${match?'go':''}" aria-label="${details} ${match?'일치 확인 취소':'수량 확인'}" title="${match?'일치 확인 취소':'전산 수량과 일치하면 확인'}" aria-pressed="${match}" ${q===null||gap(a)?'disabled':''} onclick="toggle(${i})">${match?'<svg class="icon" aria-hidden="true"><use href="#check"/></svg> 일치':'확인'}</button>
+ <button id=ok${i} class="ok ${match?'go':''}" aria-label="${details} ${match?'일치 확인 취소':'수량 확인'}" title="${match?'일치 확인 취소':'전산 수량과 일치하면 확인'}" aria-pressed="${match}" ${q===null||gap(a)?'disabled':''} onclick="confirmRow(${i},${match})">${match?'<svg class="icon" aria-hidden="true"><use href="#check"/></svg> 일치':'확인'}</button>
  </div>`}).join('')+'</div>'}).join('')+'</div><footer>렉 번호를 누르면 위치와 바코드 끝 4자리, 전산 수량이 강조돼요.</footer>'
 if(focusId&&/^(?:ok[0-9]+|edit[0-9]+|batch|batchSize|next|prev|hideDone)$/.test(focusId)){
 let el=$(focusId);if(el?.disabled)el=$(focusId==='next'?'prev':'next');el?.focus({preventScroll:true})}}
