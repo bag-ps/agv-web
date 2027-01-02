@@ -816,7 +816,7 @@ function result(){
  records.forEach((a,i)=>{
   const first=!i||(records[i-1].box||1)!==(a.box||1)
   if(i&&first)rows.push('\t'.repeat(include?6:5))
-  const row=[safe(worker.trim()),a.id,safe(a.code),number(a.qty)??'',a.ok?a.actual:'',diff(a)===null?'':gap(a)?Math.abs(diff(a)):'O']
+  const row=[i===0?safe(worker.trim()):'',a.id,safe(a.code),number(a.qty)??'',a.ok?a.actual:'',diff(a)===null?'':gap(a)?Math.abs(diff(a)):'O']
   if(include)row.push(first?safe(a.ipr):'')
   rows.push(row.join('\t'))
  })
