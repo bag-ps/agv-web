@@ -484,7 +484,14 @@ dialog section{margin-top:18px}
 <dialog id=manual><h2>내용을 직접 복사하세요</h2><textarea readonly id=phrase aria-label="복사할 내용" rows=5></textarea><button onclick="$('manual').close()">닫기</button></dialog>
 <script>
 const $=s=>document.getElementById(s),esc=x=>String(x??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
-let started=false,items=[],size=3,page=0,timer
+const batchSizes=[1,2,3,4,5,10],batchPreference='agv.batchSize.1'
+function rememberedBatchSize(){
+ try{const value=Number(localStorage.getItem(batchPreference));return batchSizes.includes(value)?value:null}catch{return null}
+}
+function rememberBatchSize(value){
+ try{localStorage.setItem(batchPreference,String(value))}catch{}
+}
+let started=false,items=[],size=rememberedBatchSize()??3,page=0,timer
 function toast(s){$('note').textContent=s;clearTimeout(timer);timer=setTimeout(()=>$('note').textContent='',2700)}
 const rack=/^([A-Z]\d+)([BF])([0-9A-Z]+)$/
 function scientific(value){
@@ -492,8 +499,11 @@ function scientific(value){
 }
 const unit=x=>/^(?:pcs?|ea|개|box|set|pack|kg)$/i.test(String(x??'').trim())
 function changeBatchSize(value){
+ const next=Number(value)
+ if(!batchSizes.includes(next))return
  const first=page*size
- size=Number(value)
+ size=next
+ rememberBatchSize(size)
  page=Math.floor(first/size)
  work()
 }
@@ -688,7 +698,7 @@ function restore(){
 try{let d=JSON.parse(sessionStorage.getItem(key));if(!Array.isArray(d?.items))return
 const fields=d.fields?.slice(-2) // Earlier sessions stored a name before station and IPR.
 shiftFields.forEach((id,i)=>$(id).value=fields?.[i]??"")
-$('boxQty').value=d.draftQty??'';$('scan').value=d.scan||'';items=d.items;items.bad=d.bad;worker=d.worker;size=d.size;page=d.page
+$('boxQty').value=d.draftQty??'';$('scan').value=d.scan||'';items=d.items;items.bad=d.bad;worker=d.worker;if(batchSizes.includes(Number(d.size))){size=Number(d.size);if(rememberedBatchSize()===null)rememberBatchSize(size)}page=d.page
 // Older sessions with inventory were already in the counting view.
 started=items.length>0 && d.started!==false
 $('setup').open=!started;$('addPanel').open=d.inputOpen!==false
@@ -896,7 +906,7 @@ ${sci?'<p class=notice>지수 표기 바코드 '+sci+'건이 있어요. 끝자�
 ${items.some(a=>!a.id.startsWith('A'))?'<p class=notice>이전 작업에 A 이외의 위치가 남아 있어요. 새 필터는 새로 붙여넣는 상품부터 적용돼요.</p>':''}
 ${items.bad?'<p class=notice>위치 오류 '+items.bad+'행 제외 · 호출 전 원본을 확인하세요.</p>':''}
 ${missing?'<p class=notice>원본 수량 또는 바코드가 없는 행 '+missing+'건</p>':''}
-<article class=panel><div class=top><h2><svg class="icon" aria-hidden="true"><use href="#rack"/></svg> 로봇 호출</h2><select id=batch aria-label="차수" onchange="page=+this.value;work()">${batches.map((b,i)=>'<option value="'+i+'" '+(page===i?'selected':'')+'>'+b+'</option>').join('')}</select><select id=batchSize aria-label="호출 대수" onchange="changeBatchSize(this.value)">${[1,2,3,4,5,10].map(x=>'<option value="'+x+'" '+(size===x?'selected':'')+'>'+x+'대씩</option>').join('')}</select></div>
+<article class=panel><div class=top><h2><svg class="icon" aria-hidden="true"><use href="#rack"/></svg> 로봇 호출</h2><select id=batch aria-label="차수" onchange="page=+this.value;work()">${batches.map((b,i)=>'<option value="'+i+'" '+(page===i?'selected':'')+'>'+b+'</option>').join('')}</select><select id=batchSize aria-label="호출 대수" onchange="changeBatchSize(this.value)">${batchSizes.map(x=>'<option value="'+x+'" '+(size===x?'selected':'')+'>'+x+'대씩</option>').join('')}</select></div>
 
 <div class=actions><textarea aria-label="호출할 전체 위치" readonly id=call rows=1 wrap=off>${ids.map(i=>items[i].id).join(',')}</textarea><button class=go onclick="copy('call')"><svg class=icon aria-hidden=true><use href="#dup"/></svg>호출 목록 복사</button></div></article>
 <div class="sheet${multi?' multi':''}"><div class="cols labels"><span>렉 번호</span><span>방향 · 칸</span><span class=barcodeHead>바코드</span><span>전산</span><span>실물</span><span>차이</span><span>일치</span></div>`+
@@ -1108,7 +1118,7 @@ work();toast('상품 '+n+'을 삭제했어요')
 
 $('paste').oninput=()=>{$('apply').hidden=!$('paste').value.trim()}
 $('reset').onclick=()=>askBefore('작업을 초기화할까요?','작업자 정보와 모든 상품의 재고 정보, 확인 기록이 삭제돼요.','초기화',()=>{
-items=[];$('addPanel').open=true;worker='';shiftFields.forEach(id=>$(id).value='');$('phrase').value='';page=0;size=3;$('editCode').value=$('editQty').value=$('boxQty').value=$('scan').value=$('worker').value=$('paste').value='';$('apply').hidden=true;$('lookupOnly').checked=false;syncLookup();$('msg').textContent='';work();toast('작업을 초기화했어요')
+items=[];$('addPanel').open=true;worker='';shiftFields.forEach(id=>$(id).value='');$('phrase').value='';page=0;$('editCode').value=$('editQty').value=$('boxQty').value=$('scan').value=$('worker').value=$('paste').value='';$('apply').hidden=true;$('lookupOnly').checked=false;syncLookup();$('msg').textContent='';work();toast('작업을 초기화했어요')
 })
 renderQueue()
 restore()
