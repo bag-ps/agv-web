@@ -105,6 +105,8 @@ button.copyId:hover:not(:disabled){color:var(--accent);background:var(--mint);te
 .productTitle{line-height:1.35;font-size:13px;color:var(--muted);gap:7px}
 .productTitle strong{font-weight:600}
 .productTitle .copyId{font-weight:500}
+.queryBadge{display:inline-flex;align-items:center;flex-shrink:0;padding:2px 6px;border-radius:4px;line-height:1.35;font:700 12px/1.4 Pretendard,"Malgun Gothic",system-ui,sans-serif;color:#184f86;background:#dceafb;border:1px solid #c0d7f0;white-space:nowrap}
+.productTitle .queryBadge{font-size:13px}
 .index{background:#e2ebe6;font:600 13px/21px var(--mono);text-align:center;color:#294e43;border-radius:4px;min-width:21px;flex:none}
 .barcode{font:700 19px/1.4 var(--mono);color:var(--ink);letter-spacing:0}
 .product .barcode mark{font-size:inherit;color:#164a36;background:#d8ede2}
@@ -227,8 +229,8 @@ progress::-moz-progress-bar{background:var(--accent)}
 .suffix:where(button){font-family:inherit;font-size:inherit;font-weight:inherit;min-height:0;padding:0;border:0;background:transparent}
 button.suffix:hover:not(:disabled){text-decoration:underline}
 .suffix{width:62px;line-height:32px;border-radius:5px;white-space:nowrap}
-.sheet:not(.multi) .rack:not(.selected) .key,
-.sheet:not(.multi):not(:has(.selected)) .barcodeHead{visibility:hidden}
+.sheet:not(.multi) .rack:not(.selected) .entry:not(.queryRow) .key,
+.sheet:not(.multi):not(.hasLookup):not(:has(.selected)) .barcodeHead{visibility:hidden}
 .selected .suffix{background:#daeaff;color:#124581;font-size:21px;font-weight:700;letter-spacing:.025em}
 .selected .slot em{background:#fff;color:#184e42}
 .selected .slot .back{background:#36534c;color:white}
@@ -768,12 +770,24 @@ function batchState(){
   const ids=keys.slice(i*size,i*size+size).flatMap(k=>groups.get(k))
   const done=ids.filter(j=>items[j].ok&&number(items[j].actual)!==null&&diff(items[j])!==null).length
   const gaps=ids.filter(j=>gap(items[j])).length
-  return {ids,done,gaps,complete:done===ids.length}
+  const lookup=ids.some(j=>items[j].query),lookupOnly=ids.every(j=>items[j].query)
+  return {ids,done,gaps,lookup,lookupOnly,complete:done===ids.length}
  })
  return {groups,keys,batches}
 }
+// Lookup batches move to the front of pending navigation, not into a new physical rack grouping.
+function batchOrder(batches){
+ const indices=batches.map((_,i)=>i)
+ return hideDone?indices.filter(i=>batches[i].lookup).concat(indices.filter(i=>!batches[i].lookup)):indices
+}
+function firstLookupBatch(batches=batchState().batches){
+ return batches.findIndex(b=>b.lookup&&!b.complete)
+}
 function adjacentBatch(direction,batches=batchState().batches){
- for(let i=page+direction;i>=0&&i<batches.length;i+=direction){
+ const order=batchOrder(batches),at=order.indexOf(page)
+ if(at<0)return -1
+ for(let p=at+direction;p>=0&&p<order.length;p+=direction){
+  const i=order[p]
   if(!hideDone||!batches[i].complete)return i
  }
  return -1
@@ -801,7 +815,7 @@ function setHideDone(value){hideDone=Boolean(value);work()}
 function safe(x){return String(x??'').replace(/[\t\r\n]/g,' ').replace(/^\s*[=+@-]/,"'$&")}
 function setWorker(value){worker=value;persist()}
 function boxCount(){return items.length?(items[items.length-1].box||1):0}
-function boxName(a){return '상품 '+(a.box||1)+(a.query?' · 조회':a.ipr?' · '+a.ipr:'')}
+function boxName(a){return '상품 '+(a.box||1)+(a.query?' · 조회만':a.ipr?' · '+a.ipr:'')}
 function productKey(a){return JSON.stringify([a.box||1,String(a.code||'')])}
 function productLabels(){
  const groups=new Map(),labels=new Map()
@@ -829,9 +843,9 @@ function productList(ids,labels){
   if(!products.has(key))products.set(key,a)
  }
  $('products').innerHTML='<h2><svg class="icon" aria-hidden="true"><use href="#barcode"/></svg> 조사 상품</h2>'+[...products].map(([key,a])=>{
-  const title='상품 '+esc(labels.get(key))+(a.query?' · 조회':a.ipr?' · '+copyButton(a.ipr,'IPR'):'')
+  const title='상품 '+esc(labels.get(key))+(a.query?'':a.ipr?' · '+copyButton(a.ipr,'IPR'):'')
   const qty=a.boxQty==null?'':`<div class="boxAmount">박스 실물 수량<b>${esc(a.boxQty)}개</b></div>`
-  return `<div class=product><div class=productTitle><strong>${title}</strong></div><div class=barcode>${copyButton(String(a.code||''),'상품 바코드',true)}</div>${qty}</div>`
+  return `<div class=product><div class=productTitle><strong>${title}</strong>${a.query?'<span class="queryBadge">조회만</span>':''}</div><div class=barcode>${copyButton(String(a.code||''),'상품 바코드',true)}</div>${qty}</div>`
  }).join('')
  return products
 }
@@ -905,7 +919,7 @@ function renderQueue(){
   if(seen.has(id))continue
   seen.add(id)
   const c=String(a.code||'')
-  const ipr=a.query?'조회만':copyButton(a.ipr,'IPR')
+  const ipr=a.query?'<span class="queryBadge">조회만</span>':copyButton(a.ipr,'IPR')
   const qty=a.boxQty==null?'—':esc(a.boxQty)+'<small>개</small>'
   rows.push(`<tr><td><span class="index">${esc(labels.get(id))}</span></td><td>${ipr}</td><td class="code">${copyButton(c,'상품 바코드',true)}</td><td class="amount">${qty}</td></tr>`)
  }
@@ -916,6 +930,7 @@ function renderQueue(){
 $('begin').onclick=()=>{
  if(!items.length||started)return
  started=true
+ const first=firstLookupBatch();if(first>=0)page=first
  $('setup').open=$('manage').open=false
  work()
  window.scrollTo(0,0)
@@ -934,9 +949,10 @@ const {groups,keys,batches}=batchState(),max=batches.length
 const hiddenCurrent=hideDone&&batches[page]?.complete
 const cur=hiddenCurrent?[]:keys.slice(page*size,page*size+size),ids=cur.flatMap(k=>groups.get(k)),done=checkedCount()
 if(!cur.includes(selectedRack))selectedRack=''
-const batchOptions=batches.map((b,i)=>{
+const batchOptions=batchOrder(batches).map(i=>{
+ const b=batches[i]
  if(hideDone&&b.complete&&i!==page)return ''
- const title=(i+1)+'차 '+(b.complete?'완료':b.done+'/'+b.ids.length)+(b.gaps?' · 차이 '+b.gaps:'')
+ const title=(i+1)+'차 '+(b.complete?'완료':b.done+'/'+b.ids.length)+(b.lookup?(b.lookupOnly?' · 조회만':' · 조회 포함'):'')+(b.gaps?' · 차이 '+b.gaps:'')
  return '<option value="'+i+'" '+(page===i?'selected':'')+(hideDone&&b.complete?' disabled':'')+'>'+title+'</option>'
 }).join('')
 let missing=items.filter(a=>number(a.qty)===null||!a.code).length
@@ -956,7 +972,7 @@ ${missing?'<p class=notice>원본 수량 또는 바코드가 없는 행 '+missin
 <article class=panel><div class=top><h2><svg class="icon" aria-hidden="true"><use href="#rack"/></svg> 로봇 호출</h2><select id=batch aria-label="차수" onchange="page=+this.value;work()">${batchOptions}</select><select id=batchSize aria-label="호출 대수" onchange="changeBatchSize(this.value)">${batchSizes.map(x=>'<option value="'+x+'" '+(size===x?'selected':'')+'>'+x+'대씩</option>').join('')}</select></div>
 
 <div class=actions><textarea aria-label="호출할 전체 위치" readonly id=call rows=1 wrap=off>${ids.map(i=>items[i].id).join(',')}</textarea><button class=go ${hiddenCurrent?'disabled':''} onclick="copy('call')"><svg class=icon aria-hidden=true><use href="#dup"/></svg>호출 목록 복사</button></div></article>
-${hiddenCurrent?'<div class="doneEmpty">'+(batches.every(b=>b.complete)?'모든 차수 확인을 완료했어요.':(page+1)+'차 확인 완료 · 미완료 차수로 이동하세요.')+'<br>완료 숨기기를 해제하면 조사 기록을 볼 수 있어요.</div>':''}<div class="sheet${multi?' multi':''}" ${hiddenCurrent?'hidden':''}><div class="cols labels"><span>렉 번호</span><span>방향 · 칸</span><span class=barcodeHead>바코드</span><span>전산</span><span>실물</span><span>차이</span><span>확인</span></div>`+
+${hiddenCurrent?'<div class="doneEmpty">'+(batches.every(b=>b.complete)?'모든 차수 확인을 완료했어요.':(page+1)+'차 확인 완료 · 미완료 차수로 이동하세요.')+'<br>완료 숨기기를 해제하면 조사 기록을 볼 수 있어요.</div>':''}<div class="sheet${multi?' multi':''}${ids.some(i=>items[i].query)?' hasLookup':''}" ${hiddenCurrent?'hidden':''}><div class="cols labels"><span>렉 번호</span><span>방향 · 칸</span><span class=barcodeHead>바코드</span><span>전산</span><span>실물</span><span>차이</span><span>확인</span></div>`+
 cur.map(k=>{let list=groups.get(k),count=list.filter(i=>items[i].ok).length
 return '<div class="rack'+(selectedRack===k?' selected':'')+'" style="--rows:'+list.length+'">'+list.map((i,j)=>{
  const a=items[i],c=String(a.code||''),q=number(a.qty),match=a.ok&&!gap(a)&&q!==null
@@ -964,10 +980,10 @@ return '<div class="rack'+(selectedRack===k?' selected':'')+'" style="--rows:'+l
  const repeat=prev&&c!==''&&c===String(prev.code)
  const showLabel=multi&&(!repeat||prev.box!==a.box||prev.query!==a.query)
  const details=a.id+' 상품 '+labels.get(productKey(a))+(a.query?' 조회':'')
- return `<div class="cols entry ${gap(a)?'wrong':a.ok?'matched':''}">
+ return `<div class="cols entry ${gap(a)?'wrong':a.ok?'matched':''}${a.query?' queryRow':''}">
  <div class=rid>${j?'':`<button type=button class=pickRack value="${k}" aria-pressed="${selectedRack===k}" title="위치·바코드·전산 수량 강조 / 해제" onclick="pickRack(this)"><strong>${k}</strong>${count===list.length?'<span class=done>✓</span>':''}</button>`}</div>
  <div class=slot><em class="${a.side==='B'?'back':''}">${a.side==='B'?'뒤 B':'앞 F'}</em><strong>${a.slot}</strong></div>
- <span class=key>${showLabel?`<span class=index${a.query?' title="조회 전용"':''}>${esc(labels.get(productKey(a)))}</span>`:''}${repeat?'':c?`<button type="button" class="suffix" data-row="${i}" data-kind="상품 바코드" title="전체 바코드 복사">${esc(c.slice(-4))}</button>`:'–'}${showLabel&&a.query?'<small title="기록 제외">조회</small>':''}</span>
+ <span class=key>${showLabel?`<span class=index${a.query?' title="조회 전용"':''}>${esc(labels.get(productKey(a)))}</span>`:''}${repeat?'':c?`<button type="button" class="suffix" data-row="${i}" data-kind="상품 바코드" title="전체 바코드 복사">${esc(c.slice(-4))}</button>`:'–'}${a.query?'<span class="queryBadge" title="시트 기록 제외">조회만</span>':''}</span>
  <b class=qty>${q??'–'}</b>
  <input class="actual ${a.ok?'':'blank'}" id=edit${i} type=text inputmode=numeric autocomplete=off value="${a.ok?a.actual:''}" placeholder="${a.pending?'확인':'입력'}" aria-label="${details} 실물 수량" title="Enter로 저장 · Esc로 취소 · 비우면 확인 해제" onfocus="this.select()" onkeydown="cellKey(event,${i})" onblur="saveCell(this,${i},true)">
  <strong class=diff>${match?'O':gap(a)?Math.abs(diff(a)):''}</strong>
@@ -1094,7 +1110,10 @@ added[0].excluded=added.excluded
 $('boxQty').value=''
 if(!query)$('scan').value=''
 $('lookupOnly').checked=false;syncLookup()
-if(started)$('setup').open=$('manage').open=false
+if(started){
+ $('setup').open=$('manage').open=false
+ if(query){const first=firstLookupBatch();if(first>=0)page=first}
+}
 work()
 if(!started){
  $('queued').scrollTop=$('queued').scrollHeight
