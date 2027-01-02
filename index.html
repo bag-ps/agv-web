@@ -190,6 +190,9 @@ progress::-moz-progress-bar{background:var(--accent)}
 .pager{display:flex;align-items:center;gap:11px;margin-left:auto;color:var(--muted);font-size:13px;white-space:nowrap}
 .pager button{height:34px;min-height:34px;color:var(--ink);font-size:13px;padding:0 10px}
 .pager .icon{width:15px;height:15px}
+.doneFilter{display:inline-flex;align-items:center;gap:5px;font-size:13px;color:var(--muted);white-space:nowrap;cursor:pointer}
+.doneFilter input{width:15px;height:15px;margin:0;accent-color:var(--accent)}
+.doneEmpty{padding:22px;text-align:center;border:1px solid #dce4df;border-radius:8px;background:#f4f7f5;color:var(--muted);font-size:14px}
 .pager #prev{width:34px;padding:0}
 .pager button:disabled{color:#8a9690}
 .panel{padding:10px 12px;gap:12px;background:#f4f7f5;border:1px solid #dfe6e2;border-radius:8px}
@@ -494,7 +497,7 @@ function rememberedBatchSize(){
 function rememberBatchSize(value){
  try{localStorage.setItem(batchPreference,String(value))}catch{}
 }
-let started=false,items=[],size=rememberedBatchSize()??3,page=0,timer
+let started=false,items=[],size=rememberedBatchSize()??3,page=0,timer,hideDone=true
 function toast(s){$('note').textContent=s;clearTimeout(timer);timer=setTimeout(()=>$('note').textContent='',2700)}
 const rack=/^([A-Z]\d+)([BF])([0-9A-Z]+)$/
 function scientific(value){
@@ -581,6 +584,7 @@ function parse(rows){
 }
 
 async function copy(id){
+if(id==='call'&&!$('call')?.value)return toast('호출할 미완료 차수가 없어요.')
 if(id==='result'&&!recordRows().length)return toast('기록할 상품이 없어요. 조회 상품은 제외됩니다.')
 if(id==='result'&&recordRows().some(a=>unit(a.code)))return toast('기존 상품의 상품바코드를 먼저 확인하세요.')
 const batchNumber=page+1
@@ -694,14 +698,14 @@ try{const fields=shiftFields.map(id=>$(id).value)
 const scan=$('scan').value
 const draftQty=$('boxQty').value
 if(!draftQty&&!items.length&&!worker&&!scan&&!fields.some(Boolean)&&$('addPanel').open!==false){sessionStorage.removeItem(key);return}
-sessionStorage.setItem(key,JSON.stringify({draftQty,started,worker,fields,scan,page,size,items,bad:items.bad,inputOpen:$('addPanel').open!==false}));saved=true}
+sessionStorage.setItem(key,JSON.stringify({draftQty,started,worker,fields,scan,page,size,items,hideDone,bad:items.bad,inputOpen:$('addPanel').open!==false}));saved=true}
 catch{saved=false;try{sessionStorage.removeItem(key)}catch{}}
 }
 function restore(){
 try{let d=JSON.parse(sessionStorage.getItem(key));if(!Array.isArray(d?.items))return
 const fields=d.fields?.slice(-2) // Earlier sessions stored a name before station and IPR.
 shiftFields.forEach((id,i)=>$(id).value=fields?.[i]??"")
-$('boxQty').value=d.draftQty??'';$('scan').value=d.scan||'';items=d.items;items.bad=d.bad;worker=d.worker;if(batchSizes.includes(Number(d.size))){size=Number(d.size);if(rememberedBatchSize()===null)rememberBatchSize(size)}page=d.page
+$('boxQty').value=d.draftQty??'';$('scan').value=d.scan||'';items=d.items;items.bad=d.bad;worker=d.worker;if(batchSizes.includes(Number(d.size))){size=Number(d.size);if(rememberedBatchSize()===null)rememberBatchSize(size)}page=d.page;hideDone=d.hideDone!==false
 // Older sessions with inventory were already in the counting view.
 started=items.length>0 && d.started!==false
 $('setup').open=!started;$('addPanel').open=d.inputOpen!==false
@@ -749,17 +753,43 @@ function cellKey(e,i){
  if(!next&&e.key==='Tab'&&el.value===el.defaultValue)return
  e.preventDefault()
  if(saveCell(el,i)){
-  if(next)$(next.id).focus()
-  else if(e.key==='Tab'){const ok=$('ok'+i);(e.shiftKey?$('batchSize'):ok.disabled?($('reportTop').disabled?$('batchSize'):$('reportTop')):ok)?.focus()}
-  else $('edit'+i).select()
+  if(next&&$(next.id))$(next.id).focus()
+  else if(e.key==='Tab'){const ok=$('ok'+i);(e.shiftKey?$('batchSize'):!ok||ok.disabled?($('reportTop').disabled?$('batchSize'):$('reportTop')):ok)?.focus()}
+  else if($('edit'+i))$('edit'+i).select()
+  else ($('next')?.disabled?$('batch'):$('next'))?.focus()
  }
 }
-function nextCall(){
- if($('next').disabled)return
- page++
- work()
- copy('call')
+// Batch numbers and rack grouping never change when hiding completed batches.
+function batchState(){
+ const groups=new Map()
+ items.forEach((a,i)=>{if(!groups.has(a.r))groups.set(a.r,[]);groups.get(a.r).push(i)})
+ const keys=[...groups.keys()]
+ const batches=Array.from({length:Math.ceil(keys.length/size)},(_,i)=>{
+  const ids=keys.slice(i*size,i*size+size).flatMap(k=>groups.get(k))
+  const done=ids.filter(j=>items[j].ok&&number(items[j].actual)!==null&&diff(items[j])!==null).length
+  const gaps=ids.filter(j=>gap(items[j])).length
+  return {ids,done,gaps,complete:done===ids.length}
+ })
+ return {groups,keys,batches}
 }
+function adjacentBatch(direction,batches=batchState().batches){
+ for(let i=page+direction;i>=0&&i<batches.length;i+=direction){
+  if(!hideDone||!batches[i].complete)return i
+ }
+ return -1
+}
+function previousBatch(){
+ const target=adjacentBatch(-1)
+ if(target<0)return
+ page=target;work()
+}
+function nextCall(){
+ const target=adjacentBatch(1)
+ if(target<0)return
+ page=target;work();copy('call')
+}
+function setHideDone(value){hideDone=Boolean(value);work()}
+
 function safe(x){return String(x??'').replace(/[\t\r\n]/g,' ').replace(/^\s*[=+@-]/,"'$&")}
 function setWorker(value){worker=value;persist()}
 function boxCount(){return items.length?(items[items.length-1].box||1):0}
@@ -825,7 +855,7 @@ function result(){
  })
  return rows.join('\n')
 }
-function stats(total,done,max){
+function stats(total,done,max,batches){
  const gaps=items.filter(gap).length
  return `<section class=stats>
  <h2 tabindex="-1">재고 확인</h2>
@@ -834,9 +864,10 @@ function stats(total,done,max){
  ${gaps?'<strong class=warn>차이 '+gaps+'건</strong>':''}
  ${lookupCount()?'<span class=count title="시트 기록 및 로그아웃 집계에서 제외">조회 '+lookupCount()+'건</span>':''}
  <div class="pager">
-  <button id=prev ${page?'':'disabled'} onclick="page--;work()" aria-label="이전 차수"><svg class="icon" aria-hidden="true"><use href="#prevIcon"/></svg></button>
+  <label class="doneFilter"><input id="hideDone" type="checkbox" ${hideDone?'checked':''} onchange="setHideDone(this.checked)">완료 숨기기</label>
+  <button id=prev ${adjacentBatch(-1,batches)>=0?'':'disabled'} onclick="previousBatch()" aria-label="이전 차수"><svg class="icon" aria-hidden="true"><use href="#prevIcon"/></svg></button>
   <span>${page+1} / ${max}차</span>
-  <button id=next ${page+1<max?'':'disabled'} onclick="nextCall()">다음 차수 복사 <svg class="icon" aria-hidden="true"><use href="#nextIcon"/></svg></button>
+  <button id=next ${adjacentBatch(1,batches)>=0?'':'disabled'} onclick="nextCall()">다음 차수 복사 <svg class="icon" aria-hidden="true"><use href="#nextIcon"/></svg></button>
  </div></section>`
 }
 // Keep the same scan and paste fields, including unsaved text, when switching views.
@@ -891,17 +922,22 @@ $('saveState').textContent=items.length?(saved?'이 탭에 임시 저장됨':'�
 if(!started){selectedRack='';$('view').replaceChildren();renderQueue();return}
 $('queueRows').replaceChildren()
 const pending=items.filter(a=>a.pending&&!a.ok).length
-let groups=new Map();items.forEach((a,i)=>{if(!groups.has(a.r))groups.set(a.r,[]);groups.get(a.r).push(i)})
-let keys=[...groups.keys()],max=Math.ceil(keys.length/size),cur=keys.slice(page*size,page*size+size),ids=cur.flatMap(k=>groups.get(k)),done=checkedCount()
+const {groups,keys,batches}=batchState(),max=batches.length
+const hiddenCurrent=hideDone&&batches[page]?.complete
+const cur=hiddenCurrent?[]:keys.slice(page*size,page*size+size),ids=cur.flatMap(k=>groups.get(k)),done=checkedCount()
 if(!cur.includes(selectedRack))selectedRack=''
-let batches=Array.from({length:max},(_,i)=>{let ar=keys.slice(i*size,i*size+size).flatMap(k=>groups.get(k)).map(j=>items[j]),n=ar.filter(a=>a.ok).length,g=ar.filter(gap).length
-return (i+1)+'차 '+(n===ar.length?'완료':n+'/'+ar.length)+(g?' · 차이 '+g:'')})
+const batchOptions=batches.map((b,i)=>{
+ if(hideDone&&b.complete&&i!==page)return ''
+ const title=(i+1)+'차 '+(b.complete?'완료':b.done+'/'+b.ids.length)+(b.gaps?' · 차이 '+b.gaps:'')
+ return '<option value="'+i+'" '+(page===i?'selected':'')+(hideDone&&b.complete?' disabled':'')+'>'+title+'</option>'
+}).join('')
 let missing=items.filter(a=>number(a.qty)===null||!a.code).length
 let sci=items.filter(a=>scientific(a.code)).length
 const labels=productLabels(),products=productList(ids,labels),multi=products.size>1
+if(hiddenCurrent)$('products').innerHTML='<h2><svg class="icon" aria-hidden="true"><use href="#barcode"/></svg> 조사 상품</h2><p class="count">완료 차수 숨김</p>'
 const iprProducts=new Map();for(const a of items){if(a.ipr){if(!iprProducts.has(a.ipr))iprProducts.set(a.ipr,new Set());iprProducts.get(a.ipr).add(a.code)}}
 const mixedIpr=[...iprProducts.values()].some(codes=>codes.size>1)
-$('view').innerHTML=stats(keys.length,done,max)+`
+$('view').innerHTML=stats(keys.length,done,max,batches)+`
 ${items.some(a=>unit(a.code))?'<p class=notice>이전 작업에 단위가 바코드로 저장됐어요. 잘못된 상품을 삭제한 뒤 원본을 다시 붙여넣으세요. 시트 복사가 중지됐어요.</p>':''}
 ${mixedIpr?'<p class=notice>기존 작업에 여러 상품이 같은 IPR로 저장되어 있어요. 원본을 확인하세요.</p>':''}
 ${pending?'<p class=notice>실물 수량이 없는 '+pending+'건은 미확인으로 남겼어요. 차이만으로 수량을 알 수 없으니 실물 칸에 수량을 입력하세요.</p>':''}
@@ -909,10 +945,10 @@ ${sci?'<p class=notice>지수 표기 바코드 '+sci+'건이 있어요. 끝자�
 ${items.some(a=>!a.id.startsWith('A'))?'<p class=notice>이전 작업에 A 이외의 위치가 남아 있어요. 새 필터는 새로 붙여넣는 상품부터 적용돼요.</p>':''}
 ${items.bad?'<p class=notice>위치 오류 '+items.bad+'행 제외 · 호출 전 원본을 확인하세요.</p>':''}
 ${missing?'<p class=notice>원본 수량 또는 바코드가 없는 행 '+missing+'건</p>':''}
-<article class=panel><div class=top><h2><svg class="icon" aria-hidden="true"><use href="#rack"/></svg> 로봇 호출</h2><select id=batch aria-label="차수" onchange="page=+this.value;work()">${batches.map((b,i)=>'<option value="'+i+'" '+(page===i?'selected':'')+'>'+b+'</option>').join('')}</select><select id=batchSize aria-label="호출 대수" onchange="changeBatchSize(this.value)">${batchSizes.map(x=>'<option value="'+x+'" '+(size===x?'selected':'')+'>'+x+'대씩</option>').join('')}</select></div>
+<article class=panel><div class=top><h2><svg class="icon" aria-hidden="true"><use href="#rack"/></svg> 로봇 호출</h2><select id=batch aria-label="차수" onchange="page=+this.value;work()">${batchOptions}</select><select id=batchSize aria-label="호출 대수" onchange="changeBatchSize(this.value)">${batchSizes.map(x=>'<option value="'+x+'" '+(size===x?'selected':'')+'>'+x+'대씩</option>').join('')}</select></div>
 
-<div class=actions><textarea aria-label="호출할 전체 위치" readonly id=call rows=1 wrap=off>${ids.map(i=>items[i].id).join(',')}</textarea><button class=go onclick="copy('call')"><svg class=icon aria-hidden=true><use href="#dup"/></svg>호출 목록 복사</button></div></article>
-<div class="sheet${multi?' multi':''}"><div class="cols labels"><span>렉 번호</span><span>방향 · 칸</span><span class=barcodeHead>바코드</span><span>전산</span><span>실물</span><span>차이</span><span>일치</span></div>`+
+<div class=actions><textarea aria-label="호출할 전체 위치" readonly id=call rows=1 wrap=off>${ids.map(i=>items[i].id).join(',')}</textarea><button class=go ${hiddenCurrent?'disabled':''} onclick="copy('call')"><svg class=icon aria-hidden=true><use href="#dup"/></svg>호출 목록 복사</button></div></article>
+${hiddenCurrent?'<div class="doneEmpty">'+(batches.every(b=>b.complete)?'모든 차수 확인을 완료했어요.':(page+1)+'차 확인 완료 · 미완료 차수로 이동하세요.')+'<br>완료 숨기기를 해제하면 조사 기록을 볼 수 있어요.</div>':''}<div class="sheet${multi?' multi':''}" ${hiddenCurrent?'hidden':''}><div class="cols labels"><span>렉 번호</span><span>방향 · 칸</span><span class=barcodeHead>바코드</span><span>전산</span><span>실물</span><span>차이</span><span>일치</span></div>`+
 cur.map(k=>{let list=groups.get(k),count=list.filter(i=>items[i].ok).length
 return '<div class="rack'+(selectedRack===k?' selected':'')+'" style="--rows:'+list.length+'">'+list.map((i,j)=>{
  const a=items[i],c=String(a.code||''),q=number(a.qty),match=a.ok&&!gap(a)&&q!==null
@@ -929,7 +965,7 @@ return '<div class="rack'+(selectedRack===k?' selected':'')+'" style="--rows:'+l
  <strong class=diff>${match?'O':gap(a)?Math.abs(diff(a)):''}</strong>
  <button id=ok${i} class="ok ${match?'go':''}" aria-label="${details} 수량 일치" title="전산과 일치 / 확인 취소" aria-pressed="${match}" ${q===null||gap(a)?'disabled':''} onclick="toggle(${i})">${match?'<svg class="icon" aria-hidden="true"><use href="#check"/></svg>':'일치'}</button>
  </div>`}).join('')+'</div>'}).join('')+'</div><footer>렉 번호를 누르면 위치와 바코드 끝 4자리, 전산 수량이 강조돼요.</footer>'
-if(focusId&&/^(?:ok[0-9]+|edit[0-9]+|batch|batchSize|next|prev)$/.test(focusId)){
+if(focusId&&/^(?:ok[0-9]+|edit[0-9]+|batch|batchSize|next|prev|hideDone)$/.test(focusId)){
 let el=$(focusId);if(el?.disabled)el=$(focusId==='next'?'prev':'next');el?.focus({preventScroll:true})}}
 // Compare whole boxes as multisets without rearranging the export or using check results.
 function boxSignature(rows){
@@ -1121,7 +1157,7 @@ work();toast('상품 '+n+'을 삭제했어요')
 
 $('paste').oninput=()=>{$('apply').hidden=!$('paste').value.trim()}
 $('reset').onclick=()=>askBefore('작업을 초기화할까요?','작업자 정보와 모든 상품의 재고 정보, 확인 기록이 삭제돼요.','초기화',()=>{
-items=[];$('addPanel').open=true;worker='';shiftFields.forEach(id=>$(id).value='');$('phrase').value='';page=0;$('editCode').value=$('editQty').value=$('boxQty').value=$('scan').value=$('worker').value=$('paste').value='';$('apply').hidden=true;$('lookupOnly').checked=false;syncLookup();$('msg').textContent='';work();toast('작업을 초기화했어요')
+items=[];hideDone=true;$('addPanel').open=true;worker='';shiftFields.forEach(id=>$(id).value='');$('phrase').value='';page=0;$('editCode').value=$('editQty').value=$('boxQty').value=$('scan').value=$('worker').value=$('paste').value='';$('apply').hidden=true;$('lookupOnly').checked=false;syncLookup();$('msg').textContent='';work();toast('작업을 초기화했어요')
 })
 renderQueue()
 restore()
