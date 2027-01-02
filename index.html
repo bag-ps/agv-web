@@ -241,10 +241,10 @@ button.suffix:hover:not(:disabled){text-decoration:underline}
 .actual:not(.blank):not(:focus):not(:hover){background:none;border-color:transparent}
 .entry .actual:hover{border-color:#8da69b}
 .diff{font:500 15px/1.2 var(--mono);color:#677972}
-.ok{justify-self:center;min-height:34px;width:min(100%,82px);font-size:14px;color:#355448;border:1px solid #c4d3ca;background:#fbfcfb}
-.ok.go{color:var(--accent);background:var(--mint);border-color:transparent}
+.ok{justify-self:center;min-height:34px;width:min(100%,82px);font-size:14px;color:#586960;border:1px solid #c9d3cd;background:#f5f7f6;display:inline-flex;align-items:center;justify-content:center;gap:4px;white-space:nowrap}
+.ok.go{color:#175b39;background:#dcf0e4;border-color:#b0d5be;font-weight:700}
 .ok.go:hover:not(:disabled){background:#d7ece1;color:var(--deep)}
-.ok .icon{stroke-width:2.4}
+.ok .icon{stroke-width:2.6;width:15px;height:15px;flex-shrink:0}
 .rack.selected{background:#e4f5ee;box-shadow:inset 3px 0 var(--accent)}
 .rack.selected .entry:not(.wrong){background:transparent}
 .rack.selected .entry+.entry{border-color:#dbe9df}
@@ -262,7 +262,7 @@ button.suffix:hover:not(:disabled){text-decoration:underline}
 .matched :is(.qty,.actual){color:#62736d;font-weight:500}
 .entry:focus-within:not(.wrong){background:#f2f8f5}
 .actual:focus{background:white}
-.ok.go{background:transparent}
+.matched .diff{color:#175b39;font-weight:700}
 .ok:not(.go):hover:not(:disabled){background:var(--mint);border-color:var(--accent)}
 footer{color:var(--muted);font-size:13px}
 dialog{background:white;border:1px solid var(--line);border-radius:12px;color:inherit;padding:24px;width:min(400px,92vw)}
@@ -784,9 +784,17 @@ function previousBatch(){
  page=target;work()
 }
 function nextCall(){
- const target=adjacentBatch(1)
+ const {batches}=batchState(),target=adjacentBatch(1,batches)
  if(target<0)return
- page=target;work();copy('call')
+ const current=batches[page],remaining=current?current.ids.length-current.done:0
+ const advance=()=>{
+  const next=adjacentBatch(1)
+  if(next<0)return
+  page=next;work();copy('call')
+ }
+ if(remaining>0){
+  askBefore((page+1)+'차 미확인 '+remaining+'건','아직 수량을 확인하지 않은 랙빈이 있어요. 확인하지 않은 행은 그대로 남습니다. 다음 차수로 이동할까요?','다음 차수 복사',advance)
+ }else advance()
 }
 function setHideDone(value){hideDone=Boolean(value);work()}
 
@@ -948,7 +956,7 @@ ${missing?'<p class=notice>원본 수량 또는 바코드가 없는 행 '+missin
 <article class=panel><div class=top><h2><svg class="icon" aria-hidden="true"><use href="#rack"/></svg> 로봇 호출</h2><select id=batch aria-label="차수" onchange="page=+this.value;work()">${batchOptions}</select><select id=batchSize aria-label="호출 대수" onchange="changeBatchSize(this.value)">${batchSizes.map(x=>'<option value="'+x+'" '+(size===x?'selected':'')+'>'+x+'대씩</option>').join('')}</select></div>
 
 <div class=actions><textarea aria-label="호출할 전체 위치" readonly id=call rows=1 wrap=off>${ids.map(i=>items[i].id).join(',')}</textarea><button class=go ${hiddenCurrent?'disabled':''} onclick="copy('call')"><svg class=icon aria-hidden=true><use href="#dup"/></svg>호출 목록 복사</button></div></article>
-${hiddenCurrent?'<div class="doneEmpty">'+(batches.every(b=>b.complete)?'모든 차수 확인을 완료했어요.':(page+1)+'차 확인 완료 · 미완료 차수로 이동하세요.')+'<br>완료 숨기기를 해제하면 조사 기록을 볼 수 있어요.</div>':''}<div class="sheet${multi?' multi':''}" ${hiddenCurrent?'hidden':''}><div class="cols labels"><span>렉 번호</span><span>방향 · 칸</span><span class=barcodeHead>바코드</span><span>전산</span><span>실물</span><span>차이</span><span>일치</span></div>`+
+${hiddenCurrent?'<div class="doneEmpty">'+(batches.every(b=>b.complete)?'모든 차수 확인을 완료했어요.':(page+1)+'차 확인 완료 · 미완료 차수로 이동하세요.')+'<br>완료 숨기기를 해제하면 조사 기록을 볼 수 있어요.</div>':''}<div class="sheet${multi?' multi':''}" ${hiddenCurrent?'hidden':''}><div class="cols labels"><span>렉 번호</span><span>방향 · 칸</span><span class=barcodeHead>바코드</span><span>전산</span><span>실물</span><span>차이</span><span>확인</span></div>`+
 cur.map(k=>{let list=groups.get(k),count=list.filter(i=>items[i].ok).length
 return '<div class="rack'+(selectedRack===k?' selected':'')+'" style="--rows:'+list.length+'">'+list.map((i,j)=>{
  const a=items[i],c=String(a.code||''),q=number(a.qty),match=a.ok&&!gap(a)&&q!==null
@@ -963,7 +971,7 @@ return '<div class="rack'+(selectedRack===k?' selected':'')+'" style="--rows:'+l
  <b class=qty>${q??'–'}</b>
  <input class="actual ${a.ok?'':'blank'}" id=edit${i} type=text inputmode=numeric autocomplete=off value="${a.ok?a.actual:''}" placeholder="${a.pending?'확인':'입력'}" aria-label="${details} 실물 수량" title="Enter로 저장 · Esc로 취소 · 비우면 확인 해제" onfocus="this.select()" onkeydown="cellKey(event,${i})" onblur="saveCell(this,${i},true)">
  <strong class=diff>${match?'O':gap(a)?Math.abs(diff(a)):''}</strong>
- <button id=ok${i} class="ok ${match?'go':''}" aria-label="${details} 수량 일치" title="전산과 일치 / 확인 취소" aria-pressed="${match}" ${q===null||gap(a)?'disabled':''} onclick="toggle(${i})">${match?'<svg class="icon" aria-hidden="true"><use href="#check"/></svg>':'일치'}</button>
+ <button id=ok${i} class="ok ${match?'go':''}" aria-label="${details} ${match?'일치 확인 취소':'수량 확인'}" title="${match?'일치 확인 취소':'전산 수량과 일치하면 확인'}" aria-pressed="${match}" ${q===null||gap(a)?'disabled':''} onclick="toggle(${i})">${match?'<svg class="icon" aria-hidden="true"><use href="#check"/></svg> 일치':'확인'}</button>
  </div>`}).join('')+'</div>'}).join('')+'</div><footer>렉 번호를 누르면 위치와 바코드 끝 4자리, 전산 수량이 강조돼요.</footer>'
 if(focusId&&/^(?:ok[0-9]+|edit[0-9]+|batch|batchSize|next|prev|hideDone)$/.test(focusId)){
 let el=$(focusId);if(el?.disabled)el=$(focusId==='next'?'prev':'next');el?.focus({preventScroll:true})}}
